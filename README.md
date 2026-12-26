@@ -1,0 +1,55 @@
+# 倒数日
+
+一个手写打包的 Android 倒数日 App：原生只是一个 WebView 壳，界面全部是纯前端（原生 JS + CSS，无框架、无构建步骤）。
+
+- 倒数 / 倒数累计两种模式，支持每年、每月、每周、每 N 天重复
+- 农历转换、节日与节气库（离线）
+- 桌面小组件 6 种样式、每日 0 点自动刷新
+- 本地通知提醒（可提前 N 天），时区变化后仍按当地时间触发
+- 时间胶囊、年度回顾长图、日期计算器、搜索筛选与高亮
+- 数据只存本机：分片存储 + 写入节流，封面图放 IndexedDB
+- 检查更新 → App 内下载 APK → 直接唤起系统安装器
+
+## 目录结构
+
+```
+app/src/main/
+  AndroidManifest.xml
+  java/com/moe/countdown/     原生部分（WebView 壳、通知、小组件、更新下载）
+  assets/web/                 界面（index.html + js/ + css/）
+  res/                        图标与小组件资源
+scripts/
+  build_apk.sh                手工打包：aapt2 → javac → d8 → zipalign → apksigner
+  test.sh                     回归测试（jsdom 跑界面与数据层）
+  tests/                      测试用例
+site-apk/                     下载页与 version.json（更新清单）
+version.properties            版本号唯一来源
+```
+
+## 打包
+
+需要 Android SDK（build-tools 35.0.0、platforms android-35）与 JDK 17：
+
+```bash
+export JAVA_HOME=/path/to/jdk17
+export KS_PASS=你的签名密码          # 或用 keystore/pass.txt（不入库）
+bash scripts/build_apk.sh            # 产物：dist/countdown-v<版本>.apk
+```
+
+版本号只改 `version.properties`，脚本会写进 AndroidManifest 与 `BuildInfo.java`。
+
+## 测试
+
+```bash
+bash scripts/test.sh          # 全部用例
+bash scripts/test.sh smoke.js # 单个用例
+```
+
+## 相关链接
+
+- 下载页：https://37rnn4ljbto3gh8kkjv.traesite.cn
+- 更新清单：https://37rnn4ljbto3gh8kkjv.traesite.cn/version.json
+
+## 说明
+
+数据全部保存在设备本地，仅在「检查更新」时联网。签名证书与密码不包含在本仓库中。

@@ -1,0 +1,8 @@
+{
+  "versionCode": 14,
+  "versionName": "1.13",
+  "minCode": 0,
+  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/countdown-v1.13.apk",
+  "size": 763672,
+  "notes": "· 更新可以在 App 内直接下载，完成后自动弹出安装\n· 首次会引导开启「安装未知应用」权限，返回后自动继续\n· 启动只渲染首屏，切换更跟手\n· 支持系统「减弱动效」，滚动不再带动整页回弹"
+}

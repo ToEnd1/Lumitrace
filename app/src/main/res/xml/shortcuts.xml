@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_new"
+        android:shortcutLongLabel="@string/sc_new_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.moe.countdown"
+            android:targetClass="com.moe.countdown.MainActivity"
+            android:data="moe://shortcut/new" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_search"
+        android:shortcutLongLabel="@string/sc_search_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.moe.countdown"
+            android:targetClass="com.moe.countdown.MainActivity"
+            android:data="moe://shortcut/search" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="capsule"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_capsule"
+        android:shortcutLongLabel="@string/sc_capsule_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.moe.countdown"
+            android:targetClass="com.moe.countdown.MainActivity"
+            android:data="moe://shortcut/capsule" />
+    </shortcut>
+</shortcuts>

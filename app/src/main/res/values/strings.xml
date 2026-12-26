@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">倒数日</string>
+    <string name="widget_minimal_desc">极简白卡片：一个数字，一眼看清</string>
+    <string name="widget_cute_desc">可爱插画：云朵和表情包陪着你</string>
+    <string name="widget_progress_desc">进度条：这一段时间走过了多少</string>
+    <string name="widget_journal_desc">手账胶带：像贴在手账上的便签</string>
+    <string name="widget_glass_desc">毛玻璃：半透明，和壁纸融为一体</string>
+    <string name="widget_list_desc">日子列表：同时看好几个倒数日</string>
+    <string name="sc_new">新建日子</string>
+    <string name="sc_new_long">记录一个新的重要日子</string>
+    <string name="sc_search">搜索</string>
+    <string name="sc_search_long">在所有日子里搜索</string>
+    <string name="sc_capsule">时间胶囊</string>
+    <string name="sc_capsule_long">写一封给未来的信</string>
+    <string name="widget_configure">选择要显示的日子</string>
+</resources>

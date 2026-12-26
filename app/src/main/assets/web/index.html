@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="round" data-size="md">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FDF6F0">
+<title>倒数日</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="css/animations.css">
+</head>
+<body>
+
+<div class="bg-deco" aria-hidden="true">
+  <svg class="cloud c1" viewBox="0 0 120 60" fill="#DCEBF2"><path d="M28 46c-9 0-16-6-16-14S19 18 28 18c3-8 10-13 18-13 10 0 18 7 20 17 8 0 14 5 14 12s-6 12-14 12H28z"/></svg>
+  <svg class="cloud c2" viewBox="0 0 120 60" fill="#FFE0D6"><path d="M28 46c-9 0-16-6-16-14S19 18 28 18c3-8 10-13 18-13 10 0 18 7 20 17 8 0 14 5 14 12s-6 12-14 12H28z"/></svg>
+  <svg class="cloud c3" viewBox="0 0 120 60" fill="#E7EEF0"><path d="M28 46c-9 0-16-6-16-14S19 18 28 18c3-8 10-13 18-13 10 0 18 7 20 17 8 0 14 5 14 12s-6 12-14 12H28z"/></svg>
+  <svg class="star-dot s1" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z"/></svg>
+  <svg class="star-dot s2" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4"/></svg>
+  <svg class="star-dot s3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 6.4L21 11l-6.4 2.6L12 20l-2.6-6.4L3 11l6.4-2.6z"/></svg>
+  <svg class="star-dot s4" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3"/></svg>
+</div>
+
+<div id="app">
+  <main id="pages">
+    <section class="page" id="page-home"><div id="homeInner"></div></section>
+    <section class="page" id="page-category"><div id="catInner"></div></section>
+    <section class="page" id="page-calendar"><div id="calInner"></div></section>
+    <section class="page" id="page-me"><div id="meInner"></div></section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <button class="tab active" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.6 12 3.6l8.5 7"/><path d="M5.8 9.4V20a.9.9 0 0 0 .9.9h3.5v-5.5h3.6v5.5h3.5a.9.9 0 0 0 .9-.9V9.4"/></svg>
+      <span>首页</span>
+    </button>
+    <button class="tab" data-tab="category">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.4"/></svg>
+      <span>分类</span>
+    </button>
+    <button class="tab" data-tab="calendar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="3.4"/><path d="M3.5 9.6h17M8.2 3v3.4M15.8 3v3.4"/><circle cx="8.6" cy="14" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.4" cy="17.6" r="1.1" fill="currentColor" stroke="none"/></svg>
+      <span>日历</span>
+    </button>
+    <button class="tab" data-tab="me">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.9"/><path d="M4.6 20.4c.6-3.6 3.6-5.8 7.4-5.8s6.8 2.2 7.4 5.8"/></svg>
+      <span>我的</span>
+    </button>
+  </nav>
+
+  <button class="fab" id="fab" aria-label="添加日子">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>
+  </button>
+</div>
+
+<div class="screen-stack" id="screens"></div>
+
+<div class="sheet-mask" id="sheetMask">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal" id="modal"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/lunar-table.js"></script>
+<script src="js/lunar.js"></script>
+<script src="js/core.js"></script>
+<script src="js/imgdb.js"></script>
+<script src="js/store.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/native.js"></script>
+<script src="js/home.js"></script>
+<script src="js/category.js"></script>
+<script src="js/calendar.js"></script>
+<script src="js/me.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/search.js"></script>
+<script src="js/share.js"></script>
+<script src="js/capsule.js"></script>
+<script src="js/festival.js"></script>
+<script src="js/skin.js"></script>
+<script src="js/nlp.js"></script>
+<script src="js/stats.js"></script>
+<script src="js/review.js"></script>
+<script src="js/permissions.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

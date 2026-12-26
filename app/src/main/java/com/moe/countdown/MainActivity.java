@@ -1,0 +1,756 @@
+package com.moe.countdown;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.media.ExifInterface;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.util.Base64;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.Map;
+
+public class MainActivity extends Activity {
+
+    private WebView web;
+    private static final String UPDATE_URL = "https://37rnn4ljbto3gh8kkjv.traesite.cn/version.json";
+    private ValueCallback<Uri[]> fileCallback;
+    private boolean pageReady = false;
+    private String pendingEid = null;
+    private String pendingShortcut = null;
+    private static final int REQ_FILE = 1001;
+    private static final int REQ_NOTIFY = 1002;
+    private static final int REQ_UNLOCK = 1003;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Reminders.ensureChannel(this);
+        Reminders.ensurePeriodic(this);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#FDF6F0"));
+        web = new WebView(this);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        web.setLayoutParams(lp);
+        root.addView(web);
+        setContentView(root);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        s.setDefaultTextEncodingName("UTF-8");
+        if (Build.VERSION.SDK_INT >= 21) {
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        }
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setLongClickable(false);
+        web.setHapticFeedbackEnabled(false);
+        web.setBackgroundColor(Color.parseColor("#FDF6F0"));
+
+        web.addJavascriptInterface(new Bridge(), "Native");
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                dispatchPending();
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception ignored) { }
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb,
+                                             FileChooserParams params) {
+                if (fileCallback != null) {
+                    fileCallback.onReceiveValue(null);
+                }
+                fileCallback = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                String[] types = params != null ? params.getAcceptTypes() : null;
+                String type = "*/*";
+                if (types != null && types.length > 0 && types[0] != null && types[0].length() > 0) {
+                    type = types[0];
+                }
+                i.setType(type);
+                try {
+                    startActivityForResult(Intent.createChooser(i, "选择文件"), REQ_FILE);
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+
+        web.loadUrl("file:///android_asset/web/index.html");
+        handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
+        if (intent == null) return;
+        Uri data = intent.getData();
+        if (data != null && "moe".equals(data.getScheme())) {
+            String name = data.getLastPathSegment();
+            if (name != null && name.length() > 0) pendingShortcut = name;
+        }
+        final String eid = intent.getStringExtra("eid");
+        if (eid != null) {
+            intent.removeExtra("eid");
+            pendingEid = eid;
+        }
+        if (pageReady) dispatchPending();
+    }
+
+    /** 页面就绪后把通知点击 / 桌面快捷方式交给前端 */
+    private void dispatchPending() {
+        if (pendingEid == null && pendingShortcut == null) return;
+        final String eid = pendingEid == null ? null : pendingEid.replace("'", "");
+        final String sc = pendingShortcut == null ? null : pendingShortcut.replace("'", "");
+        pendingEid = null;
+        pendingShortcut = null;
+        web.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (eid != null) evalJs("window.__openEvent&&window.__openEvent('" + eid + "')");
+                if (sc != null) evalJs("window.__shortcut&&window.__shortcut('" + sc + "')");
+            }
+        }, 350);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_FILE) {
+            if (fileCallback == null) return;
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                result = new Uri[]{data.getData()};
+            }
+            fileCallback.onReceiveValue(result);
+            fileCallback = null;
+            return;
+        }
+        if (requestCode == REQ_UNLOCK) {
+            final boolean ok = resultCode == RESULT_OK;
+            evalJs("window.__onUnlock&&window.__onUnlock(" + ok + ")");
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) {
+            web.removeJavascriptInterface("Native");
+            web.destroy();
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 从「安装未知应用」等设置页回来时，让前端知道可以继续了
+        if (pageReady) {
+            web.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    evalJs("window.__onResume&&window.__onResume()");
+                }
+            }, 260);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        evalJs("window.__onBack&&window.__onBack()");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_NOTIFY) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            evalJs("window.__onNotifyPermission&&window.__onNotifyPermission(" + ok + ")");
+        }
+    }
+
+    private void evalJs(final String code) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    web.evaluateJavascript(code, null);
+                } catch (Exception ignored) { }
+            }
+        });
+    }
+
+    private void setBars(String hex, final boolean darkIcons) {
+        final int color;
+        try {
+            color = Color.parseColor(hex);
+        } catch (Exception e) {
+            return;
+        }
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                Window w = getWindow();
+                w.setStatusBarColor(color);
+                w.setNavigationBarColor(color);
+                View decor = w.getDecorView();
+                int flags = decor.getSystemUiVisibility();
+                if (darkIcons) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                } else {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                }
+                decor.setSystemUiVisibility(flags);
+            }
+        });
+    }
+
+    // ---------------- 图片与文件 ----------------
+
+    private Bitmap decodeDataUrl(String dataUrl, int maxSide) {
+        try {
+            int idx = dataUrl.indexOf("base64,");
+            String b64 = idx >= 0 ? dataUrl.substring(idx + 7) : dataUrl;
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+            int sample = 1;
+            int bigger = Math.max(o.outWidth, o.outHeight);
+            while (bigger / sample > maxSide * 2) sample *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o2);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private String savePngToGallery(Bitmap bmp, String name) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, name + ".png");
+                v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/CountDown");
+                v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) return null;
+                OutputStream os = getContentResolver().openOutputStream(uri);
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+                if (os != null) os.close();
+                v.clear();
+                v.put(MediaStore.Images.Media.IS_PENDING, 0);
+                getContentResolver().update(uri, v, null, null);
+                return Environment.DIRECTORY_PICTURES + "/CountDown/" + name + ".png";
+            }
+            File dir = new File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "CountDown");
+            if (!dir.exists()) dir.mkdirs();
+            File f = new File(dir, name + ".png");
+            FileOutputStream fos = new FileOutputStream(f);
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
+            fos.close();
+            MediaScannerConnection.scanFile(this, new String[]{f.getAbsolutePath()}, null, null);
+            return f.getAbsolutePath();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private String writeCachePng(Bitmap bmp, String name) {
+        try {
+            File dir = new File(getCacheDir(), "share");
+            if (!dir.exists()) dir.mkdirs();
+            File f = new File(dir, name + ".png");
+            FileOutputStream fos = new FileOutputStream(f);
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
+            fos.close();
+            return f.getAbsolutePath();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    // ---------------- JS 桥 ----------------
+
+    private class Bridge {
+
+        @JavascriptInterface
+        public void toast(final String msg) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void vibrate(int ms) {
+            try {
+                Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+                if (v == null) return;
+                if (Build.VERSION.SDK_INT >= 26) {
+                    v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    v.vibrate(ms);
+                }
+            } catch (Throwable ignored) { }
+        }
+
+        @JavascriptInterface
+        public void saveImage(String dataUrl, String name) {
+            Bitmap bmp = decodeDataUrl(dataUrl, 1600);
+            if (bmp == null) {
+                toast("图片生成失败");
+                return;
+            }
+            String path = savePngToGallery(bmp, name);
+            toast(path != null ? "已保存到相册 " + path : "保存失败，请检查存储权限");
+        }
+
+        @JavascriptInterface
+        public void shareImage(String dataUrl, String name) {
+            Bitmap bmp = decodeDataUrl(dataUrl, 1600);
+            if (bmp == null) {
+                toast("图片生成失败");
+                return;
+            }
+            String path = writeCachePng(bmp, name);
+            if (path == null) {
+                toast("分享失败");
+                return;
+            }
+            try {
+                Uri uri = Uri.parse("content://" + ShareProvider.AUTHORITY + "/" + name + ".png");
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("image/png");
+                i.putExtra(Intent.EXTRA_STREAM, uri);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(Intent.createChooser(i, "分享到"));
+            } catch (Throwable t) {
+                toast("没有可用的分享应用");
+            }
+        }
+
+        @JavascriptInterface
+        public void saveTextFile(String name, String mime, String content) {
+            try {
+                byte[] bytes = content.getBytes("UTF-8");
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/CountDown");
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) {
+                        toast("保存失败，请检查存储权限");
+                        return;
+                    }
+                    OutputStream os = getContentResolver().openOutputStream(uri);
+                    os.write(bytes);
+                    os.close();
+                    toast("已保存到 下载/CountDown/" + name);
+                } else {
+                    File dir = new File(getExternalFilesDir(null), "backup");
+                    if (!dir.exists()) dir.mkdirs();
+                    File f = new File(dir, name);
+                    FileOutputStream fos = new FileOutputStream(f);
+                    fos.write(bytes);
+                    fos.close();
+                    toast("已保存到 " + f.getAbsolutePath());
+                }
+            } catch (Throwable t) {
+                toast("保存失败：" + t.getMessage());
+            }
+        }
+
+        @JavascriptInterface
+        public void shareText(String text) {
+            try {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "分享到"));
+            } catch (Throwable t) {
+                toast("没有可用的分享应用");
+            }
+        }
+
+        @JavascriptInterface
+        public void scheduleReminder(String id, String wall, String title, String text, String eid) {
+            Reminders.schedule(MainActivity.this, id, wall, title, text, eid);
+        }
+
+        @JavascriptInterface
+        public void setWidgetData(String json) {
+            try {
+                getSharedPreferences(Widgets.PREFS, Context.MODE_PRIVATE)
+                        .edit().putString(Widgets.KEY, json).apply();
+                Widgets.refreshAll(MainActivity.this);
+                Widgets.ensureTick(MainActivity.this);
+            } catch (Throwable ignored) { }
+        }
+
+        /** 每个小组件单独绑定的日子：{widgetId: eventId} */
+        @JavascriptInterface
+        public String widgetBindings() {
+            try {
+                SharedPreferences sp = getSharedPreferences(Widgets.PREFS, Context.MODE_PRIVATE);
+                org.json.JSONObject out = new org.json.JSONObject();
+                for (Map.Entry<String, ?> e : sp.getAll().entrySet()) {
+                    String k = e.getKey();
+                    if (!k.startsWith("bind_")) continue;
+                    String v = String.valueOf(e.getValue());
+                    if (v.length() == 0) continue;
+                    out.put(k.substring(5), v);
+                }
+                return out.toString();
+            } catch (Throwable t) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void cancelReminder(String prefix) {
+            Reminders.cancelPrefix(MainActivity.this, prefix);
+        }
+
+        @JavascriptInterface
+        public boolean canNotify() {
+            if (Build.VERSION.SDK_INT >= 33) {
+                return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        == PackageManager.PERMISSION_GRANTED;
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void requestNotify() {
+            if (Build.VERSION.SDK_INT >= 33) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
+                    }
+                });
+            }
+        }
+
+        @JavascriptInterface
+        public boolean canExactAlarm() {
+            if (Build.VERSION.SDK_INT >= 31) {
+                android.app.AlarmManager am =
+                        (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                return am != null && am.canScheduleExactAlarms();
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void openExactAlarmSettings() {
+            try {
+                Intent i;
+                if (Build.VERSION.SDK_INT >= 31) {
+                    i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:" + getPackageName()));
+                } else {
+                    i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()));
+                }
+                startActivity(i);
+            } catch (Throwable t) {
+                openAppSettings();
+            }
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Throwable ignored) { }
+        }
+
+        @JavascriptInterface
+        public void openNotifySettings() {
+            try {
+                Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                startActivity(i);
+            } catch (Throwable t) {
+                openAppSettings();
+            }
+        }
+
+        @JavascriptInterface
+        public boolean isBatteryOptIgnored() {
+            try {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    android.os.PowerManager pm =
+                            (android.os.PowerManager) getSystemService(Context.POWER_SERVICE);
+                    return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+                }
+            } catch (Throwable ignored) { }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void requestIgnoreBattery() {
+            try {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                    return;
+                }
+            } catch (Throwable ignored) { }
+            openAppSettings();
+        }
+
+        @JavascriptInterface
+        public void openAutoStart() {
+            String[][] targets = new String[][]{
+                    {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                    {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                    {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                    {"com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"},
+                    {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                    {"com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"},
+                    {"com.letv.android.letvsafe", "com.letv.android.letvsafe.AutobootManageActivity"}
+            };
+            for (String[] t : targets) {
+                try {
+                    Intent i = new Intent();
+                    i.setComponent(new android.content.ComponentName(t[0], t[1]));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    return;
+                } catch (Throwable ignored) { }
+            }
+            openAppSettings();
+        }
+
+        @JavascriptInterface
+        public void setBars(String hex, boolean darkIcons) {
+            MainActivity.this.setBars(hex, darkIcons);
+        }
+
+        /** 设备是否设置了锁屏密码 / 指纹 / 面容 */
+        @JavascriptInterface
+        public boolean canUnlock() {
+            try {
+                if (Build.VERSION.SDK_INT < 21) return false;
+                KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+                return km != null && km.isDeviceSecure();
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        /** 拉起系统验证界面，结果通过 window.__onUnlock(ok) 回调 */
+        @JavascriptInterface
+        public boolean unlock() {
+            try {
+                if (Build.VERSION.SDK_INT < 21) return false;
+                final KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+                if (km == null || !km.isDeviceSecure()) return false;
+                final Intent i = km.createConfirmDeviceCredentialIntent(
+                        "解锁倒数日", "验证指纹、面容或锁屏密码");
+                if (i == null) return false;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            startActivityForResult(i, REQ_UNLOCK);
+                        } catch (Throwable t) {
+                            evalJs("window.__onUnlock&&window.__onUnlock(false)");
+                        }
+                    }
+                });
+                return true;
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String version() {
+            return BuildInfo.VERSION_NAME;
+        }
+
+        @JavascriptInterface
+        public int buildCode() {
+            return BuildInfo.VERSION_CODE;
+        }
+
+        /* 打开时检查更新：拉取 version.json，回到主线程交给页面处理 */
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    String body = null, err = "";
+                    HttpURLConnection con = null;
+                    try {
+                        URL u = new URL(UPDATE_URL);
+                        con = (HttpURLConnection) u.openConnection();
+                        con.setConnectTimeout(5000);
+                        con.setReadTimeout(5000);
+                        con.setInstanceFollowRedirects(true);
+                        con.setRequestProperty("Accept", "application/json");
+                        int code = con.getResponseCode();
+                        java.io.InputStream is = code >= 400 ? con.getErrorStream() : con.getInputStream();
+                        if (is != null) {
+                            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                            byte[] buf = new byte[2048];
+                            int n;
+                            while ((n = is.read(buf)) > 0) bos.write(buf, 0, n);
+                            is.close();
+                            body = new String(bos.toByteArray(), "UTF-8");
+                        }
+                        if (code >= 400) err = "HTTP " + code;
+                    } catch (Throwable t) {
+                        err = String.valueOf(t.getMessage());
+                    } finally {
+                        if (con != null) con.disconnect();
+                    }
+                    final String payload = body == null ? "" : body;
+                    final String fail = err;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                String js = "window.__onUpdate&&window.__onUpdate("
+                                        + JSONObject.quote(payload) + "," + JSONObject.quote(fail) + ")";
+                                web.evaluateJavascript(js, null);
+                            } catch (Throwable ignored) { }
+                        }
+                    });
+                }
+            }, "update-check").start();
+        }
+
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            try {
+                if (url == null || url.length() == 0) return;
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Throwable t) {
+                toast("没法打开浏览器");
+            }
+        }
+
+        @JavascriptInterface
+        public String platform() {
+            return "android";
+        }
+
+        /* 应用内下载更新包：0 已开始 / 1 需要授权「安装未知应用」/ 2 失败 */
+        @JavascriptInterface
+        public int downloadApk(final String url) {
+            return ApkInstaller.download(MainActivity.this, url);
+        }
+
+        /* 下载进度：{"state":0-3,"percent":0-100} */
+        @JavascriptInterface
+        public String apkStatus() {
+            return ApkInstaller.status(MainActivity.this);
+        }
+
+        /* 下载完成后唤起系统安装器 */
+        @JavascriptInterface
+        public boolean installApk() {
+            return ApkInstaller.install(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void finish() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    finishAndRemoveTask();
+                }
+            });
+        }
+    }
+}

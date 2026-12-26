@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/wbg_card"
+    android:gravity="center_vertical">
+    <TextView android:id="@+id/w_cap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="#9B9B9B" android:includeFontPadding="false" android:text="最近的几天" android:layout_marginBottom="4dp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingTop="3dp" android:paddingBottom="3dp">
+        <TextView android:id="@+id/w_r1_emoji" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="12sp"
+            android:layout_marginRight="8dp" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/w_r1_title" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:textSize="12sp" android:textColor="#5D5D5D" android:maxLines="1"
+            android:ellipsize="end" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/w_r1_days" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="12sp"
+            android:textColor="#9B9B9B" android:textStyle="bold"
+            android:includeFontPadding="false"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingTop="3dp" android:paddingBottom="3dp">
+        <TextView android:id="@+id/w_r2_emoji" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="12sp"
+            android:layout_marginRight="8dp" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/w_r2_title" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:textSize="12sp" android:textColor="#5D5D5D" android:maxLines="1"
+            android:ellipsize="end" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/w_r2_days" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="12sp"
+            android:textColor="#9B9B9B" android:textStyle="bold"
+            android:includeFontPadding="false"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingTop="3dp" android:paddingBottom="3dp">
+        <TextView android:id="@+id/w_r3_emoji" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="12sp"
+            android:layout_marginRight="8dp" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/w_r3_title" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:textSize="12sp" android:textColor="#5D5D5D" android:maxLines="1"
+            android:ellipsize="end" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/w_r3_days" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textSize="12sp"
+            android:textColor="#9B9B9B" android:textStyle="bold"
+            android:includeFontPadding="false"/>
+    </LinearLayout>
+</LinearLayout>
