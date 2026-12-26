@@ -49,6 +49,7 @@ bash scripts/test.sh smoke.js # 单个用例
 
 ## 相关链接
 
+- 仓库：https://github.com/ToEnd1/Lumitrace
 - 下载页：https://37rnn4ljbto3gh8kkjv.traesite.cn
 - 更新清单：https://37rnn4ljbto3gh8kkjv.traesite.cn/version.json
 
