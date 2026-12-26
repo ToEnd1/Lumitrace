@@ -411,6 +411,43 @@
       if (Native2.pushWidget) Native2.pushWidget();
     }, 900);
 
+    // 溯流光：手指按下的地方散开一圈光
+    var reduce = w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var animOn = Store.settings().anim !== false;
+    if (!reduce && animOn) {
+      var lastTap = 0;
+      document.addEventListener('pointerdown', function (e) {
+        var now = Date.now();
+        if (now - lastTap < 80) return;
+        lastTap = now;
+        var g = document.createElement('span');
+        g.className = 'tap-glow';
+        g.style.left = e.clientX + 'px';
+        g.style.top = e.clientY + 'px';
+        document.body.appendChild(g);
+        setTimeout(function () {
+          if (g.parentNode) g.parentNode.removeChild(g);
+        }, 680);
+      }, { passive: true });
+    }
+
+    // 滚动时让光层轻微反向位移，页面就有了一点纵深
+    var auraEl = document.getElementById('aura');
+    if (auraEl && !reduce && animOn) {
+      var scrollY = 0, pending = false;
+      document.addEventListener('scroll', function (e) {
+        var t = e.target;
+        if (!t || !t.classList || !t.classList.contains('page')) return;
+        scrollY = t.scrollTop;
+        if (pending) return;
+        pending = true;
+        w.requestAnimationFrame(function () {
+          auraEl.style.transform = 'translate3d(0,' + (-scrollY * 0.05) + 'px,0)';
+          pending = false;
+        });
+      }, true);
+    }
+
     if (Store.settings().lock.enabled) showLock();
     else firstRunTips();
   }

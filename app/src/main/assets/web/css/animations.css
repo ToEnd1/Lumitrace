@@ -157,6 +157,16 @@ html.anim-off .star-burst { display: none; }
   animation: auraBeam 17s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 
+/* 打开 App 时先扫过一道光，之后按周期慢慢来 */
+.aura .beam.once {
+  animation: beamOnce 1.7s cubic-bezier(0.33, 0, 0.67, 1) 0.35s 1 both;
+}
+@keyframes beamOnce {
+  0% { transform: translate3d(0, 0, 0) rotate(14deg); opacity: 0; }
+  14% { opacity: 0.85; }
+  100% { transform: translate3d(210vw, 0, 0) rotate(14deg); opacity: 0; }
+}
+
 @keyframes auraA {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
   50% { transform: translate3d(16vw, 12vh, 0) scale(1.16); }
@@ -234,13 +244,55 @@ html.anim-off .star-burst { display: none; }
 }
 .event-row:active::after { opacity: 1; transition: opacity 0.08s ease; }
 
+/* 首页主卡片：底色渐变本身也在极慢地流动 */
+.focus-card {
+  background-size: 190% 190%;
+  animation: cardFlow 26s ease-in-out infinite;
+}
+@keyframes cardFlow {
+  0%, 100% { background-position: 14% 28%; }
+  50% { background-position: 86% 72%; }
+}
+
+/* 日历里「今天」那一格：呼吸的光环 */
+.cal-cell.today:not(.sel) {
+  animation: todayBreath 4.2s ease-in-out infinite;
+}
+@keyframes todayBreath {
+  0%, 100% { box-shadow: inset 0 0 0 1.5px rgba(168, 216, 234, 0.9); }
+  50% { box-shadow: inset 0 0 0 1.5px rgba(168, 216, 234, 1), 0 0 11px 2px rgba(168, 216, 234, 0.42); }
+}
+
+/* 手指按下的地方散开一圈光 */
+.tap-glow {
+  position: fixed;
+  z-index: 4;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 214, 196, 0.34) 46%,
+    rgba(255, 255, 255, 0) 72%);
+  animation: tapGlow 0.62s ease-out forwards;
+}
+@keyframes tapGlow {
+  from { transform: scale(0.4); opacity: 0.95; }
+  to { transform: scale(9); opacity: 0; }
+}
+
 /* 关闭动效 / 系统减弱动效时不跑这些持续动画 */
 html.anim-off .aura,
 html.anim-off .focus-card::after { display: none; }
 html.anim-off .fab { animation: none; }
 html.anim-off .tab.active::after { animation: none; background: var(--peach); box-shadow: none; }
+html.anim-off .focus-card,
+html.anim-off .cal-cell.today { animation: none; }
+html.anim-off .tap-glow { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .aura, .focus-card::after { display: none !important; }
-  .fab, .tab.active::after { animation: none !important; }
+  .aura, .focus-card::after, .tap-glow { display: none !important; }
+  .fab, .tab.active::after, .focus-card, .cal-cell.today { animation: none !important; }
 }
