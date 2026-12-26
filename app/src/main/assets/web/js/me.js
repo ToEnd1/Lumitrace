@@ -205,7 +205,7 @@
       if (!ok) return;
       var json = Store.exportJSON();
       var d = new Date();
-      var name = '倒数日备份-' + d.getFullYear() + Calc.pad(d.getMonth() + 1) + Calc.pad(d.getDate()) +
+      var name = '溯流光备份-' + d.getFullYear() + Calc.pad(d.getMonth() + 1) + Calc.pad(d.getDate()) +
         '-' + Calc.pad(d.getHours()) + Calc.pad(d.getMinutes()) + '.json';
       Native2.saveText(name, json);
       UI.toast('备份已导出');
@@ -392,7 +392,7 @@
       '<div class="label">发一条测试通知</div><div class="chev">' + icon('right', 16) + '</div></div>' +
       '</div>' +
       '<div class="wheel-hint" style="padding:0 4px;line-height:1.8">' +
-      '红米 / 小米手机还需在「设置-应用设置-倒数日」中打开「自启动」和「通知管理」，' +
+      '红米 / 小米手机还需在「设置-应用设置-溯流光」中打开「自启动」和「通知管理」，' +
       '否则清理后台后提醒会失效。' +
       '</div>' +
       '</div>';
@@ -418,7 +418,7 @@
         if (!Native2.canNotify()) { Native2.requestNotify(); UI.toast('请先允许通知'); return; }
         try {
           w.Native.scheduleReminder('test_' + Date.now(), Date.now() + 5000,
-            '倒数日 · 测试提醒', '通知工作正常 ♪', '');
+            '溯流光 · 测试提醒', '通知工作正常 ♪', '');
           UI.toast('5 秒后收到测试通知');
         } catch (e) { UI.toast('发送失败'); }
       };
@@ -510,7 +510,7 @@
       '<div class="title">关于应用</div></div>' +
       '<div class="about-hero">' +
       '<div class="logo">★</div>' +
-      '<div class="name">倒数日</div>' +
+      '<div class="name">溯流光</div>' +
       '<div class="ver">版本 ' + versionText() + ' · 二次元可爱风</div>' +
       '<div class="slogan">把每一个重要的日子<br>都温柔地记下来 ♪</div>' +
       '</div>' +
@@ -557,7 +557,7 @@
         $('#fbShare', sheet).onclick = function () {
           var t = $('#fbText', sheet).value.trim();
           if (!t) { UI.toast('先写点什么吧'); return; }
-          Native2.shareText('【倒数日 App 反馈】' + t);
+          Native2.shareText('【溯流光 App 反馈】' + t);
           UI.closeSheet();
         };
       }
@@ -593,7 +593,7 @@
       '<div class="cap" style="margin-top:16px">' + icon('heart', 14) + '呼吸感</div>' +
       '<div class="remind-days">' + breaths + '</div>' +
       '<div class="wheel-hint" id="wgHint"></div>' +
-      '<div class="wheel-hint" style="margin-top:10px">添加方法：长按桌面空白处 → 小组件 → 找到「倒数日」→ 拖到桌面。' +
+      '<div class="wheel-hint" style="margin-top:10px">添加方法：长按桌面空白处 → 小组件 → 找到「溯流光」→ 拖到桌面。' +
       '数字下方的秒表是系统级刷新，不额外耗电。</div>' +
       '</div>',
       function (sheet) {

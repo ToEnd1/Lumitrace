@@ -1,8 +1,8 @@
 {
-  "versionCode": 14,
-  "versionName": "1.13",
+  "versionCode": 15,
+  "versionName": "1.14",
   "minCode": 0,
-  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/countdown-v1.13.apk",
+  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/afterglow-v1.14.apk",
   "size": 763672,
-  "notes": "· 更新可以在 App 内直接下载，完成后自动弹出安装\n· 首次会引导开启「安装未知应用」权限，返回后自动继续\n· 启动只渲染首屏，切换更跟手\n· 支持系统「减弱动效」，滚动不再带动整页回弹"
+  "notes": "· 更名「溯流光」：取自《赤壁赋》「击空明兮溯流光」\n· 通知、分享水印、备份文件名、小组件文案同步换新\n· 应用内更新：下载完成后自动弹出安装\n· 启动只渲染首屏，切换更跟手"
 }

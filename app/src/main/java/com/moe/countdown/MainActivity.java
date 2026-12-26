@@ -633,7 +633,7 @@ public class MainActivity extends Activity {
                 final KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
                 if (km == null || !km.isDeviceSecure()) return false;
                 final Intent i = km.createConfirmDeviceCredentialIntent(
-                        "解锁倒数日", "验证指纹、面容或锁屏密码");
+                        "解锁溯流光", "验证指纹、面容或锁屏密码");
                 if (i == null) return false;
                 runOnUiThread(new Runnable() {
                     @Override

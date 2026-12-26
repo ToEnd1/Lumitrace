@@ -202,7 +202,7 @@
     }
 
     /* 页脚 */
-    text(ctx, '倒数日 · 记录每一个重要的日子', W / 2, H - 52,
+    text(ctx, '溯流光 · 记录每一个重要的日子', W / 2, H - 52,
       '500 22px RoundCN, sans-serif', '#B5ADA7', 'center');
     text(ctx, '生成于 ' + Calc.fmtCN(Calc.today()), W / 2, H - 26,
       '500 18px RoundCN, sans-serif', '#C9C1BB', 'center');

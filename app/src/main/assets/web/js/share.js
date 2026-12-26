@@ -205,7 +205,7 @@
     }
 
     if (d.sig) label(ctx, d.sig, W / 2, 1290, '400 30px RoundCN, sans-serif', '#C0B9B5');
-    else label(ctx, '—— 倒数日 ——', W / 2, 1290, '400 28px RoundCN, sans-serif', '#D2CBC7');
+    else label(ctx, '—— 溯流光 ——', W / 2, 1290, '400 28px RoundCN, sans-serif', '#D2CBC7');
   }
 
   function drawJournal(ctx, d) {
@@ -239,7 +239,7 @@
     fillRR(ctx, -110, -30, 220, 60, 8, 'rgba(181,234,215,.72)');
     ctx.restore();
 
-    label(ctx, '倒数日手账', 190, 260, '500 34px RoundCN, sans-serif', '#B0A79F', 'left');
+    label(ctx, '溯流光手账', 190, 260, '500 34px RoundCN, sans-serif', '#B0A79F', 'left');
     label(ctx, d.cat, W - 150, 260, '500 30px RoundCN, sans-serif', '#B0A79F', 'right');
 
     label(ctx, d.daysText, 200, 470, '400 44px RoundCN, sans-serif', '#9B9B9B', 'left');
@@ -303,7 +303,7 @@
 
     if (d.blessing) label(ctx, '“' + d.blessing + '”', W / 2, 1180, '400 34px RoundCN, sans-serif', 'rgba(255,255,255,.92)');
     if (d.sig) label(ctx, d.sig, W / 2, 1290, '400 30px RoundCN, sans-serif', 'rgba(255,255,255,.85)');
-    else label(ctx, '—— 倒数日 ——', W / 2, 1290, '400 28px RoundCN, sans-serif', 'rgba(255,255,255,.7)');
+    else label(ctx, '—— 溯流光 ——', W / 2, 1290, '400 28px RoundCN, sans-serif', 'rgba(255,255,255,.7)');
   }
 
   /* ---------------- 新增 4 套模板 ---------------- */
@@ -331,7 +331,7 @@
 
     fillRR(ctx, 96, 1130, W - 192, 3, 2, 'rgba(93,93,93,.14)');
     if (d.blessing) label(ctx, '“' + d.blessing + '”', 96, 1200, '400 38px RoundCN, sans-serif', '#C08D7E', 'left');
-    label(ctx, d.sig || '—— 倒数日 ——', 96, 1300, '400 30px RoundCN, sans-serif', '#C0B9B5', 'left');
+    label(ctx, d.sig || '—— 溯流光 ——', 96, 1300, '400 30px RoundCN, sans-serif', '#C0B9B5', 'left');
 
     starPath(ctx, W - 170, 980, 40, '#F9E79F');
     heartPath(ctx, W - 250, 1080, 22, 'rgba(255,181,167,.75)');
@@ -355,7 +355,7 @@
     label(ctx, d.date + ' ' + d.week, W / 2, 900, '400 34px RoundCN, sans-serif', '#9B9B9B');
     label(ctx, d.lunar, W / 2, 955, '400 30px RoundCN, sans-serif', '#BFB6B0');
     if (d.blessing) label(ctx, '“' + d.blessing + '”', W / 2, 1040, '400 34px RoundCN, sans-serif', '#C08D7E');
-    label(ctx, d.sig || '—— 倒数日 ——', W / 2, 1180, '400 28px RoundCN, sans-serif', '#C0B9B5');
+    label(ctx, d.sig || '—— 溯流光 ——', W / 2, 1180, '400 28px RoundCN, sans-serif', '#C0B9B5');
 
     // 日期角标
     label(ctx, d.date, 130, H - 130, '500 26px RoundCN, sans-serif', 'rgba(255,255,255,.55)', 'left');
@@ -396,7 +396,7 @@
     label(ctx, d.date + ' ' + d.week, 200, 1010, '400 34px RoundCN, sans-serif', '#A99F9A', 'left');
     label(ctx, d.lunar, 200, 1066, '400 30px RoundCN, sans-serif', '#BFB6B0', 'left');
     if (d.blessing) label(ctx, '“' + d.blessing + '”', 200, 1150, '400 34px RoundCN, sans-serif', '#C08D7E', 'left');
-    label(ctx, d.sig || '—— 倒数日 ——', W / 2, H - 150, '400 28px RoundCN, sans-serif', '#C0B9B5');
+    label(ctx, d.sig || '—— 溯流光 ——', W / 2, H - 150, '400 28px RoundCN, sans-serif', '#C0B9B5');
   }
 
   function drawSticker(ctx, d) {
@@ -427,7 +427,7 @@
     label(ctx, d.title, W / 2, 990, '700 70px RoundCN, sans-serif', '#5D5D5D');
     label(ctx, d.date + ' ' + d.week, W / 2, 1060, '400 34px RoundCN, sans-serif', '#9B9B9B');
     if (d.blessing) label(ctx, '“' + d.blessing + '”', W / 2, 1140, '400 34px RoundCN, sans-serif', '#C08D7E');
-    label(ctx, d.sig || '—— 倒数日 ——', W / 2, 1260, '400 28px RoundCN, sans-serif', '#C0B9B5');
+    label(ctx, d.sig || '—— 溯流光 ——', W / 2, 1260, '400 28px RoundCN, sans-serif', '#C0B9B5');
   }
 
   function draw(ctx, w0, h0, d, id) {

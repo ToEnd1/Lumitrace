@@ -36,7 +36,7 @@ public class Reminders {
             if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
                 NotificationChannel ch = new NotificationChannel(
                         CHANNEL, "日子提醒", NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("倒数日到达前的提醒");
+                ch.setDescription("溯流光到达前的提醒");
                 ch.enableVibration(true);
                 nm.createNotificationChannel(ch);
             }

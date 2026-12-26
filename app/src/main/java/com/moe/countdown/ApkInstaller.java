@@ -70,7 +70,7 @@ final class ApkInstaller {
                 try { dm.remove(old); } catch (Throwable ignored) { }
             }
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
-            r.setTitle("倒数日 新版本");
+            r.setTitle("溯流光 新版本");
             r.setDescription("正在下载安装包…");
             r.setMimeType("application/vnd.android.package-archive");
             r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);

@@ -51,7 +51,7 @@
         : '还有 ' + d + ' 天';
       call('scheduleReminder', [
         ev.id + '_' + d, wall(when),
-        '倒数日 · ' + ev.title, body, ev.id
+        '溯流光 · ' + ev.title, body, ev.id
       ]);
     });
   }

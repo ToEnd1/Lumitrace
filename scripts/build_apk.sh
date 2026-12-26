@@ -23,7 +23,7 @@ PROP=/workspace/version.properties
 
 VERSION_NAME=$(grep -E '^VERSION_NAME=' "$PROP" | cut -d= -f2 | tr -d '[:space:]')
 VERSION_CODE=$(grep -E '^VERSION_CODE=' "$PROP" | cut -d= -f2 | tr -d '[:space:]')
-NAME=${1:-countdown-v$VERSION_NAME}
+NAME=${1:-afterglow-v$VERSION_NAME}
 echo "版本：$VERSION_NAME ($VERSION_CODE) → dist/$NAME.apk"
 
 rm -rf "$OUT"

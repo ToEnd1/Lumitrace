@@ -90,7 +90,7 @@
     lockEl = UI.openScreen(
       '<div class="lock-overlay" style="position:fixed">' +
       '<div class="lock-emo">🔐</div>' +
-      '<div class="lock-tip">输入密码进入倒数日</div>' +
+      '<div class="lock-tip">输入密码进入溯流光</div>' +
       '<div class="dots" id="appDots"></div>' +
       '<div class="pinpad" id="appPad" style="margin-top:8px"></div>' +
       '<button class="lock-bio" id="appBio">用指纹 / 锁屏密码解锁</button>' +
@@ -219,7 +219,7 @@
         stopPoll();
         setProg(sheet, 100, '下载完成，正在打开安装…');
         setTimeout(function () {
-          if (!Native2.installApk()) UI.toast('到通知栏点一下「倒数日 新版本」也能安装');
+          if (!Native2.installApk()) UI.toast('到通知栏点一下「溯流光 新版本」也能安装');
         }, 320);
       } else if (st.state === 3) {
         stopPoll();
@@ -338,7 +338,7 @@
     Store.setSetting('firstRun', false);
     setTimeout(function () {
       UI.confirm({
-        title: '欢迎使用倒数日 ♪',
+        title: '欢迎使用溯流光 ♪',
         html: '我已经帮你准备了几个示例日子，可以随意编辑或删除。<br><br>' +
           '所有数据只存在这台手机里，放心记录吧～',
         ok: '开始使用', cancel: '知道了'
