@@ -6,6 +6,7 @@
     <string name="widget_progress_desc">进度条：这一段时间走过了多少</string>
     <string name="widget_journal_desc">手账胶带：像贴在手账上的便签</string>
     <string name="widget_glass_desc">毛玻璃：半透明，和壁纸融为一体</string>
+    <string name="widget_liquid_desc">液态玻璃：玻璃质感，高光会随时间慢慢流动</string>
     <string name="widget_list_desc">日子列表：同时看好几个倒数日</string>
     <string name="sc_new">新建日子</string>
     <string name="sc_new_long">记录一个新的重要日子</string>

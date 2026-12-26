@@ -1,8 +1,8 @@
 {
-  "versionCode": 15,
-  "versionName": "1.14",
+  "versionCode": 16,
+  "versionName": "1.15",
   "minCode": 0,
-  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/afterglow-v1.14.apk",
-  "size": 763672,
-  "notes": "· 更名「溯流光」：取自《赤壁赋》「击空明兮溯流光」\n· 通知、分享水印、备份文件名、小组件文案同步换新\n· 应用内更新：下载完成后自动弹出安装\n· 启动只渲染首屏，切换更跟手"
+  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/afterglow-v1.15.apk",
+  "size": 772391,
+  "notes": "· 新增流光氛围：柔光缓缓漂移，光带定期扫过屏幕\n· 首页主卡片高光掠过，标签与悬浮按钮会呼吸\n· 小组件新增「液态玻璃」：玻璃质感，高光随时间流动\n· 关闭动画或系统「减弱动效」时，以上效果自动停用"
 }

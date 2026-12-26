@@ -105,3 +105,142 @@ html.anim-off .star-burst { display: none; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ============ 溯流光：流动的光 ============ */
+
+/* 全局光层：三团缓慢漂移的柔光 + 一道定期扫过屏幕的光带。
+   用 soft-light 混合，只改变明暗不改变色相，文字对比度基本不受影响。 */
+.aura {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.34;
+}
+.aura i {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(42px);
+  will-change: transform;
+}
+.aura .a1 {
+  width: 64vw; height: 48vh; left: -14vw; top: -8vh;
+  background: radial-gradient(closest-side, rgba(255, 178, 146, 0.72), rgba(255, 178, 146, 0));
+  animation: auraA 29s ease-in-out infinite;
+}
+.aura .a2 {
+  width: 58vw; height: 42vh; right: -16vw; top: 34vh;
+  background: radial-gradient(closest-side, rgba(146, 205, 238, 0.68), rgba(146, 205, 238, 0));
+  animation: auraB 37s ease-in-out infinite;
+}
+.aura .a3 {
+  width: 52vw; height: 40vh; left: 12vw; bottom: -14vh;
+  background: radial-gradient(closest-side, rgba(255, 222, 150, 0.62), rgba(255, 222, 150, 0));
+  animation: auraC 44s ease-in-out infinite;
+}
+.aura .beam {
+  position: absolute;
+  top: -40%;
+  left: -70vw;
+  width: 46vw;
+  height: 180%;
+  border-radius: 50%;
+  filter: blur(26px);
+  transform: rotate(14deg);
+  background: linear-gradient(100deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 240, 222, 0.62) 40%,
+    rgba(206, 235, 255, 0.52) 60%,
+    rgba(255, 255, 255, 0) 100%);
+  animation: auraBeam 17s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+
+@keyframes auraA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(16vw, 12vh, 0) scale(1.16); }
+}
+@keyframes auraB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
+  50% { transform: translate3d(-19vw, -14vh, 0) scale(0.92); }
+}
+@keyframes auraC {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.96); }
+  50% { transform: translate3d(12vw, -16vh, 0) scale(1.14); }
+}
+@keyframes auraBeam {
+  0%, 58% { transform: translate3d(0, 0, 0) rotate(14deg); opacity: 0; }
+  66% { opacity: 0.9; }
+  92% { opacity: 0; }
+  100% { transform: translate3d(210vw, 0, 0) rotate(14deg); opacity: 0; }
+}
+
+/* 首页主卡片：玻璃表面定期掠过一道高光 */
+.focus-card::after {
+  content: "";
+  position: absolute;
+  top: -24%;
+  left: -46%;
+  width: 40%;
+  height: 150%;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(100deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    rgba(255, 255, 255, 0) 100%);
+  transform: rotate(12deg);
+  animation: cardSheen 12s ease-in-out infinite;
+}
+@keyframes cardSheen {
+  0%, 54% { transform: translate3d(0, 0, 0) rotate(12deg); opacity: 0; }
+  62% { opacity: 0.95; }
+  96%, 100% { transform: translate3d(360%, 0, 0) rotate(12deg); opacity: 0; }
+}
+
+/* 选中标签下的小横条：光顺着它流过去 */
+.tab.active::after {
+  background: linear-gradient(90deg, var(--peach), #FFF6EF 46%, var(--peach));
+  background-size: 220% 100%;
+  animation: tabFlow 3.2s linear infinite;
+  box-shadow: 0 0 9px rgba(255, 181, 167, 0.6);
+}
+@keyframes tabFlow {
+  from { background-position: 0% 50%; }
+  to { background-position: 220% 50%; }
+}
+
+/* 悬浮按钮：很慢的光晕呼吸，让它看起来在轻轻发光 */
+.fab {
+  animation: fabGlow 5.6s ease-in-out infinite;
+}
+@keyframes fabGlow {
+  0%, 100% { box-shadow: 0 12px 24px rgba(255, 155, 140, 0.42), 0 2px 0 rgba(255, 255, 255, 0.4) inset; }
+  50% { box-shadow: 0 14px 34px rgba(255, 155, 140, 0.58), 0 2px 0 rgba(255, 255, 255, 0.5) inset; }
+}
+
+/* 列表行：按下时一点光边扩散 */
+.event-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(140px 70px at var(--px, 50%) var(--py, 50%),
+    rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 70%);
+  transition: opacity 0.45s ease;
+}
+.event-row:active::after { opacity: 1; transition: opacity 0.08s ease; }
+
+/* 关闭动效 / 系统减弱动效时不跑这些持续动画 */
+html.anim-off .aura,
+html.anim-off .focus-card::after { display: none; }
+html.anim-off .fab { animation: none; }
+html.anim-off .tab.active::after { animation: none; background: var(--peach); box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aura, .focus-card::after { display: none !important; }
+  .fab, .tab.active::after { animation: none !important; }
+}

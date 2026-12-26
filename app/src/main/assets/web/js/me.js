@@ -90,7 +90,7 @@
 
       '<div class="setting-group"><div class="group-cap">设置</div>' +
       row('bell', '通知提醒', st.notify.on ? '已开启' : '已关闭', 'mNotify') +
-      row('cloud', '桌面小组件', ({ minimal: '极简', cute: '可爱', progress: '进度', journal: '手账', glass: '毛玻璃', list: '列表' }[st.widget && st.widget.style] || '极简'), 'mWidget') +
+      row('cloud', '桌面小组件', ({ minimal: '极简', cute: '可爱', progress: '进度', journal: '手账', glass: '毛玻璃', liquid: '液态玻璃', list: '列表' }[st.widget && st.widget.style] || '极简'), 'mWidget') +
       row('info', '权限与保活', '让提醒准时到达', 'mPerm') +
       row('lock', '隐私保护', st.lock.enabled ? '已开启密码锁' : '未开启', 'mPrivacy') +
       row('refresh', '检查更新', '当前 ' + versionText(), 'mUpdate') +
@@ -573,6 +573,7 @@
       ['progress', '进度', 'linear-gradient(150deg,#FFFFFF,#DDEEF6)', '▰'],
       ['journal', '手账', 'linear-gradient(150deg,#FFF9EC,#EFE2CE)', '✎'],
       ['glass', '毛玻璃', 'linear-gradient(150deg,rgba(255,255,255,.95),rgba(168,216,234,.5))', '◍'],
+      ['liquid', '液态玻璃', 'linear-gradient(150deg,rgba(255,255,255,.55),rgba(190,225,255,.22))', '💧'],
       ['list', '列表', 'linear-gradient(150deg,#FFFFFF,#F5F0FB)', '≡']
     ];
     var grid = styles.map(function (s) {

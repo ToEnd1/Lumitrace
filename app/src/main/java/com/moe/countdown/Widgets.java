@@ -18,7 +18,7 @@ import org.json.JSONObject;
 
 import java.util.Calendar;
 
-/** 桌面小组件的公共逻辑：6 种样式 × 2 种尺寸，数据由 WebView 推送过来 */
+/** 桌面小组件的公共逻辑：7 种样式 × 2 种尺寸，数据由 WebView 推送过来 */
 public class Widgets {
 
     static final String PREFS = "widget";
@@ -31,6 +31,7 @@ public class Widgets {
             case 2: return wide ? R.layout.widget_progress_4x2 : R.layout.widget_progress_2x2;
             case 3: return wide ? R.layout.widget_journal_4x2 : R.layout.widget_journal_2x2;
             case 4: return wide ? R.layout.widget_glass_4x2 : R.layout.widget_glass_2x2;
+            case 6: return wide ? R.layout.widget_liquid_4x2 : R.layout.widget_liquid_2x2;
             default: return wide ? R.layout.widget_list_4x2 : R.layout.widget_list_2x2;
         }
     }
@@ -42,12 +43,13 @@ public class Widgets {
             case 2: return ProgressWidget.class;
             case 3: return JournalWidget.class;
             case 4: return GlassWidget.class;
+            case 6: return LiquidWidget.class;
             default: return ListWidget.class;
         }
     }
 
     public static void refreshAll(Context c) {
-        for (int i = 0; i < 6; i++) update(c, i);
+        for (int i = 0; i < 7; i++) update(c, i);
     }
 
     public static void update(Context c, int style) {
@@ -116,6 +118,14 @@ public class Widgets {
         boolean softBg = style == 0 || style == 2 || style == 5 || style == 4;
         if (softBg) {
             int rid = c.getResources().getIdentifier("wbg_p" + palette, "drawable", c.getPackageName());
+            int root = id(c, "w_root");
+            if (rid != 0 && root != 0) v.setInt(root, "setBackgroundResource", rid);
+        }
+
+        // 液态玻璃：高光角度每 10 分钟挪一档，配合 15 分钟的刷新节奏，桌面上的光会缓慢流动
+        if (style == 6) {
+            int rid = c.getResources().getIdentifier("wbg_liquid_" + ((minutes / 10) % 4),
+                    "drawable", c.getPackageName());
             int root = id(c, "w_root");
             if (rid != 0 && root != 0) v.setInt(root, "setBackgroundResource", rid);
         }
