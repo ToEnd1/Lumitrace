@@ -3,8 +3,9 @@
 # 用法：bash scripts/test.sh            # 全部
 #      bash scripts/test.sh smoke.js   # 只跑某个用例
 set -e
-WEB=/workspace/app/src/main/assets/web
 HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/.." && pwd)
+WEB="$ROOT/app/src/main/assets/web"
 WORK=/tmp/moe-test
 PORT=8841
 
