@@ -35,6 +35,31 @@
     else if (name === 'calendar') w.CalendarView.render();
     else if (name === 'me') w.Me.render();
     dirty[name] = false;
+    if (name === 'home') flashCard();
+  }
+
+  /** 首页重绘后，主卡片内部亮一下，像被光拂过 */
+  function flashCard() {
+    var st = Store.settings();
+    if (st.anim === false) return;
+    if (w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var card = document.querySelector('#page-home .focus-card');
+    if (!card) return;
+    card.classList.remove('flash');
+    void card.offsetWidth;
+    card.classList.add('flash');
+  }
+
+  /** 切页时让光带再扫一次 */
+  function sweepLight() {
+    var st = Store.settings();
+    if (st.anim === false) return;
+    if (w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var beam = document.querySelector('#aura .beam.once');
+    if (!beam) return;
+    beam.style.animation = 'none';
+    void beam.offsetWidth;
+    beam.style.animation = '';
   }
 
   function switchTab(name) {
@@ -48,6 +73,7 @@
     });
     if (dirty[name]) renderTab(name);
     if (w.Home && w.Home.setVisible) w.Home.setVisible(name === 'home' && UI.screenCount() === 0);
+    sweepLight();
     var fab = $('#fab');
     if (fab) fab.classList.toggle('hide', name !== 'home' || UI.screenCount() > 0);
     // 回到顶部
@@ -431,22 +457,28 @@
       }, { passive: true });
     }
 
-    // 滚动时让光层轻微反向位移，页面就有了一点纵深
+    // 滚动：光层轻微反向位移；同时暂停装饰动画，松手 260ms 后恢复，滑得再快也不掉帧
     var auraEl = document.getElementById('aura');
-    if (auraEl && !reduce && animOn) {
-      var scrollY = 0, pending = false;
-      document.addEventListener('scroll', function (e) {
-        var t = e.target;
-        if (!t || !t.classList || !t.classList.contains('page')) return;
-        scrollY = t.scrollTop;
-        if (pending) return;
-        pending = true;
-        w.requestAnimationFrame(function () {
-          auraEl.style.transform = 'translate3d(0,' + (-scrollY * 0.05) + 'px,0)';
-          pending = false;
-        });
-      }, true);
-    }
+    var scrollY = 0, pending = false, idleTimer = 0;
+    document.addEventListener('scroll', function (e) {
+      var t = e.target;
+      if (!t || !t.classList || !t.classList.contains('page')) return;
+      if (animOn) {
+        document.documentElement.classList.add('is-scrolling');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function () {
+          document.documentElement.classList.remove('is-scrolling');
+        }, 260);
+      }
+      if (!auraEl || reduce || !animOn) return;
+      scrollY = t.scrollTop;
+      if (pending) return;
+      pending = true;
+      w.requestAnimationFrame(function () {
+        auraEl.style.transform = 'translate3d(0,' + (-scrollY * 0.05) + 'px,0)';
+        pending = false;
+      });
+    }, true);
 
     if (Store.settings().lock.enabled) showLock();
     else firstRunTips();

@@ -180,11 +180,10 @@ html[data-theme="dark"] .focus-card { color: #3D3A3C; }
   background: var(--card);
   box-shadow: var(--shadow-sm);
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0.28, 1);
-  will-change: transform;
   z-index: 2;
   min-height: 72px;
 }
-.event-row.dragging { transition: none; }
+.event-row.dragging { transition: none; will-change: transform; }
 .event-row:active { background: var(--bg-2); }
 .event-row .bubble {
   width: 46px;

@@ -244,6 +244,24 @@ html.anim-off .star-burst { display: none; }
 }
 .event-row:active::after { opacity: 1; transition: opacity 0.08s ease; }
 
+/* 首页重绘后，主卡片内部亮一下 */
+.focus-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(70% 70% at 50% 42%,
+    rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 72%);
+}
+.focus-card.flash::before { animation: cardFlash 0.95s ease-out; }
+@keyframes cardFlash {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /* 首页主卡片：底色渐变本身也在极慢地流动 */
 .focus-card {
   background-size: 190% 190%;
@@ -281,6 +299,14 @@ html.anim-off .star-burst { display: none; }
 @keyframes tapGlow {
   from { transform: scale(0.4); opacity: 0.95; }
   to { transform: scale(9); opacity: 0; }
+}
+
+/* 快速滚动时先歇一歇，停下来再继续流光 */
+html.is-scrolling .aura i,
+html.is-scrolling .focus-card,
+html.is-scrolling .fab,
+html.is-scrolling .cal-cell.today {
+  animation-play-state: paused;
 }
 
 /* 关闭动效 / 系统减弱动效时不跑这些持续动画 */

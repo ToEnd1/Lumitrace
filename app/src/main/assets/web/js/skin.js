@@ -207,7 +207,8 @@
     ctx.textBaseline = 'middle';
 
     // 只在首页可见时绘制，避免后台空转
-    if (page.classList.contains('active') && !document.hidden) {
+    var visible = page.classList.contains('active') && !document.hidden;
+    if (visible) {
       for (var i = 0; i < parts.length; i++) {
         var p = parts[i];
         p.y += (p.vy * dt) / H;
@@ -225,7 +226,14 @@
         ctx.restore();
       }
     }
-    raf = w.requestAnimationFrame(loop);
+    if (visible) {
+      raf = w.requestAnimationFrame(loop);
+    } else {
+      // 不在首页或 App 退到后台：半秒后再看一眼，不再每帧空转
+      w.setTimeout(function () {
+        if (!raf && cv && cv.parentNode) raf = w.requestAnimationFrame(loop);
+      }, 500);
+    }
   }
 
   function applyHome() {
