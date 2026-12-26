@@ -430,6 +430,32 @@
     label(ctx, d.sig || '—— 溯流光 ——', W / 2, 1260, '400 28px RoundCN, sans-serif', '#C0B9B5');
   }
 
+  /* 所有模板共用的一层「流光」：斜向光带 + 右上柔光，让整张图不是平的 */
+  function overlaySheen(ctx) {
+    ctx.save();
+    var band = ctx.createLinearGradient(0, H, W * 0.95, 0);
+    band.addColorStop(0, 'rgba(255,255,255,0)');
+    band.addColorStop(0.40, 'rgba(255,255,255,0)');
+    band.addColorStop(0.50, 'rgba(255,255,255,0.14)');
+    band.addColorStop(0.60, 'rgba(255,255,255,0)');
+    band.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = band;
+    ctx.fillRect(0, 0, W, H);
+
+    var glow = ctx.createRadialGradient(W * 0.84, H * 0.10, 8, W * 0.84, H * 0.10, W * 0.62);
+    glow.addColorStop(0, 'rgba(255,255,255,0.16)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    var shade = ctx.createLinearGradient(0, H * 0.62, 0, H);
+    shade.addColorStop(0, 'rgba(120,96,86,0)');
+    shade.addColorStop(1, 'rgba(120,96,86,0.05)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
   function draw(ctx, w0, h0, d, id) {
     if (!ctx) return;
     var s = w0 / W;
@@ -443,6 +469,7 @@
     else if (id === 'stamp') drawStamp(ctx, d);
     else if (id === 'sticker') drawSticker(ctx, d);
     else drawCute(ctx, d);
+    overlaySheen(ctx);
   }
 
   /* ---------------- 页面 ---------------- */

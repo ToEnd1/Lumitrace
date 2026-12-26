@@ -1,8 +1,8 @@
 {
-  "versionCode": 16,
-  "versionName": "1.15",
+  "versionCode": 17,
+  "versionName": "1.16",
   "minCode": 0,
-  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/afterglow-v1.15.apk",
-  "size": 772391,
-  "notes": "· 新增流光氛围：柔光缓缓漂移，光带定期扫过屏幕\n· 首页主卡片高光掠过，标签与悬浮按钮会呼吸\n· 小组件新增「液态玻璃」：玻璃质感，高光随时间流动\n· 关闭动画或系统「减弱动效」时，以上效果自动停用"
+  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/afterglow-v1.16.apk",
+  "size": 768371,
+  "notes": "· 修复设置页图标不显示，只显示 download / upload 这类文字\n· 分享长图加入流光质感：斜向光带 + 右上柔光\n· 字体改为外部文件加载，样式表从 612 KB 降到 9 KB"
 }

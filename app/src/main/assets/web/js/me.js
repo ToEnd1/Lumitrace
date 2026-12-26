@@ -13,7 +13,7 @@
 
   function row(ico, label, value, id, extra) {
     return '<div class="setting-row" ' + (id ? 'id="' + id + '"' : '') + '>' +
-      '<div class="ico">' + (ico.length > 2 ? ico : icon(ico, 16)) + '</div>' +
+      '<div class="ico">' + (/^</.test(ico) ? ico : icon(ico, 16)) + '</div>' +
       '<div class="label">' + esc(label) + '</div>' +
       (value ? '<div class="value">' + esc(value) + '</div>' : '') +
       (extra || '') +

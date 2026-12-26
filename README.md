@@ -12,6 +12,15 @@
 - 数据只存本机：分片存储 + 写入节流，封面图放 IndexedDB
 - 检查更新 → App 内下载 APK → 直接唤起系统安装器
 
+## 界面
+
+<p align="center">
+  <img src="docs/screens/home.jpg" width="24%" alt="首页：倒数卡片与流光">
+  <img src="docs/screens/category.jpg" width="24%" alt="分类浏览">
+  <img src="docs/screens/calendar.jpg" width="24%" alt="日历">
+  <img src="docs/screens/me.jpg" width="24%" alt="设置与工具">
+</p>
+
 ## 目录结构
 
 ```
