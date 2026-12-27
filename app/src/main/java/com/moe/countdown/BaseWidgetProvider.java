@@ -25,4 +25,17 @@ public abstract class BaseWidgetProvider extends AppWidgetProvider {
         Widgets.update(c, style());
         Widgets.ensureTick(c);
     }
+
+    @Override
+    public void onDeleted(Context c, int[] ids) {
+        android.content.SharedPreferences.Editor ed = c.getSharedPreferences(
+                Widgets.PREFS, Context.MODE_PRIVATE).edit();
+        for (int id : ids) ed.remove("bind_" + id);
+        ed.apply();
+    }
+
+    @Override
+    public void onDisabled(Context c) {
+        Widgets.stopTickIfUnused(c);
+    }
 }

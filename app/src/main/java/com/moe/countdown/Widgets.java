@@ -31,7 +31,8 @@ public class Widgets {
             case 2: return wide ? R.layout.widget_progress_4x2 : R.layout.widget_progress_2x2;
             case 3: return wide ? R.layout.widget_journal_4x2 : R.layout.widget_journal_2x2;
             case 4: return wide ? R.layout.widget_glass_4x2 : R.layout.widget_glass_2x2;
-            case 6: return wide ? R.layout.widget_liquid_4x2 : R.layout.widget_liquid_2x2;
+            case 6:
+            case 7: return wide ? R.layout.widget_liquid_4x2 : R.layout.widget_liquid_2x2;
             default: return wide ? R.layout.widget_list_4x2 : R.layout.widget_list_2x2;
         }
     }
@@ -44,12 +45,13 @@ public class Widgets {
             case 3: return JournalWidget.class;
             case 4: return GlassWidget.class;
             case 6: return LiquidWidget.class;
+            case 7: return LiquidDarkWidget.class;
             default: return ListWidget.class;
         }
     }
 
     public static void refreshAll(Context c) {
-        for (int i = 0; i < 7; i++) update(c, i);
+        for (int i = 0; i < 8; i++) update(c, i);
     }
 
     public static void update(Context c, int style) {
@@ -83,6 +85,30 @@ public class Widgets {
     private static void show(RemoteViews v, Context c, String name) {
         int rid = id(c, name);
         if (rid != 0) v.setViewVisibility(rid, View.VISIBLE);
+    }
+
+    private static WidgetDays.Value dayValue(JSONObject o) {
+        if (o == null) return null;
+        JSONArray lunar = o.optJSONArray("lunarTargets");
+        String[] targets = null;
+        if (lunar != null) {
+            targets = new String[lunar.length()];
+            for (int i = 0; i < lunar.length(); i++) targets[i] = lunar.optString(i, "");
+        }
+        return WidgetDays.resolve(
+                o.optString("base", o.optString("date", "")),
+                o.optString("target", o.optString("date", "")),
+                o.optString("type", "down"), o.optString("repeat", "none"),
+                o.optInt("everyN", 1), targets, Calendar.getInstance());
+    }
+
+    private static PendingIntent pendingOpen(Context c, int requestCode, String eid) {
+        Intent open = new Intent(c, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (eid != null && eid.length() > 0) open.putExtra("eid", eid);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getActivity(c, requestCode, open, flags);
     }
 
     static RemoteViews build(Context c, int style, boolean wide, int widgetId) {
@@ -123,19 +149,21 @@ public class Widgets {
         }
 
         // 液态玻璃：高光角度每 10 分钟挪一档，配合 15 分钟的刷新节奏，桌面上的光会缓慢流动
-        if (style == 6) {
-            int rid = c.getResources().getIdentifier("wbg_liquid_" + ((minutes / 10) % 4),
+        if (style == 6 || style == 7) {
+            String prefix = style == 7 ? "wbg_liquid_dark_" : "wbg_liquid_";
+            int rid = c.getResources().getIdentifier(prefix + ((minutes / 10) % 4),
                     "drawable", c.getPackageName());
             int root = id(c, "w_root");
             if (rid != 0 && root != 0) v.setInt(root, "setBackgroundResource", rid);
         }
 
+        WidgetDays.Value current = dayValue(first);
         String title = first != null ? first.optString("title", "还没有日子") : "还没有日子";
-        String label = first != null ? first.optString("label", "还有") : "";
-        int daysInt = first != null ? first.optInt("days", 0) : 0;
+        String label = current != null ? current.label : (first != null ? first.optString("label", "还有") : "");
+        int daysInt = current != null ? current.days : (first != null ? first.optInt("days", 0) : 0);
         String days = first != null ? String.valueOf(daysInt) : "—";
         String emoji = first != null ? first.optString("emoji", "✨") : "✨";
-        String sub = first != null ? first.optString("sub", "") : "打开 App 添加一个日子";
+        String sub = current != null ? current.sub : (first != null ? first.optString("sub", "") : "打开 App 添加一个日子");
 
         setText(v, c, "w_title", title);
         setText(v, c, "w_label", label);
@@ -173,7 +201,8 @@ public class Widgets {
         if (style == 2) {
             int pb = id(c, "w_progress");
             if (pb != 0) {
-                int prog = first != null ? first.optInt("progress", 0) : 0;
+                int prog = current != null ? 100 - Math.round(current.days / 365f * 100)
+                        : (first != null ? first.optInt("progress", 0) : 0);
                 v.setProgressBar(pb, 100, Math.max(0, Math.min(100, prog)), false);
             }
             String next = first != null ? first.optString("next", "") : "";
@@ -190,35 +219,64 @@ public class Widgets {
             if (chronoView != 0 && next.length() > 0) v.setViewVisibility(chronoView, View.GONE);
         }
 
-        // 列表样式
+        // 4×2 列表显示 4 个日子，每一行都能直接打开对应详情
         if (style == 5) {
-            for (int i = 1; i <= 3; i++) {
+            int rows = wide ? 4 : 3;
+            for (int i = 1; i <= rows; i++) {
                 boolean has = list != null && list.length() >= i;
                 if (!has) {
-                    hide(v, c, "w_r" + i + "_emoji");
-                    hide(v, c, "w_r" + i + "_title");
-                    hide(v, c, "w_r" + i + "_days");
+                    hide(v, c, "w_row" + i);
                     continue;
                 }
+                show(v, c, "w_row" + i);
                 JSONObject o = list.optJSONObject(i - 1);
+                if (o == null) {
+                    hide(v, c, "w_row" + i);
+                    continue;
+                }
+                WidgetDays.Value rowDay = dayValue(o);
                 setText(v, c, "w_r" + i + "_emoji", o.optString("emoji", "✨"));
                 setText(v, c, "w_r" + i + "_title", o.optString("title", ""));
-                String t = o.optString("label", "还有") + " " + o.optInt("days", 0);
-                setText(v, c, "w_r" + i + "_days", t);
+                String rowLabel = rowDay != null ? rowDay.label : o.optString("label", "还有");
+                int rowDays = rowDay != null ? rowDay.days : o.optInt("days", 0);
+                setText(v, c, "w_r" + i + "_days", rowLabel + " " + rowDays);
+                int row = id(c, "w_row" + i);
+                if (row != 0) {
+                    v.setOnClickPendingIntent(row, pendingOpen(c, widgetId * 16 + i, o.optString("id", "")));
+                }
             }
         }
 
         // 点击进入 App（带上第一个日子的 id）
-        Intent open = new Intent(c, MainActivity.class);
-        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        if (first != null) open.putExtra("eid", first.optString("id", ""));
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
-        PendingIntent pi = PendingIntent.getActivity(c, widgetId, open, flags);
+        PendingIntent pi = pendingOpen(c, widgetId * 16, first != null ? first.optString("id", "") : "");
         int root = id(c, "w_root");
         if (root != 0) v.setOnClickPendingIntent(root, pi);
 
         return v;
+    }
+
+    /** 所有小组件都移除后取消闹钟，避免空刷新。 */
+    public static void stopTickIfUnused(Context c) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            for (int style = 0; style < 8; style++) {
+                int[] ids = m.getAppWidgetIds(new ComponentName(c, cls(style)));
+                if (ids != null && ids.length > 0) return;
+            }
+            AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Intent i = new Intent(c, WidgetTickReceiver.class);
+            int flags = PendingIntent.FLAG_NO_CREATE;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            int[] requests = new int[]{9001, 9002};
+            for (int request : requests) {
+                PendingIntent pi = PendingIntent.getBroadcast(c, request, i, flags);
+                if (pi != null) {
+                    am.cancel(pi);
+                    pi.cancel();
+                }
+            }
+        } catch (Throwable ignored) { }
     }
 
     /** 15 分钟一次的小组件刷新（不唤醒屏幕，跟设备醒着一起来）+ 每天 0 点精确跨天刷新 */

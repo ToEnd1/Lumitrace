@@ -8,7 +8,7 @@
     android:background="@drawable/wbg_card"
     android:gravity="center_vertical">
     <TextView android:id="@+id/w_cap" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="10sp" android:textColor="#9B9B9B" android:includeFontPadding="false" android:text="最近的几天" android:layout_marginBottom="4dp"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    <LinearLayout android:id="@+id/w_row1" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical"
         android:paddingTop="3dp" android:paddingBottom="3dp">
         <TextView android:id="@+id/w_r1_emoji" android:layout_width="wrap_content"
@@ -23,7 +23,7 @@
             android:textColor="#9B9B9B" android:textStyle="bold"
             android:includeFontPadding="false"/>
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    <LinearLayout android:id="@+id/w_row2" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical"
         android:paddingTop="3dp" android:paddingBottom="3dp">
         <TextView android:id="@+id/w_r2_emoji" android:layout_width="wrap_content"
@@ -38,7 +38,7 @@
             android:textColor="#9B9B9B" android:textStyle="bold"
             android:includeFontPadding="false"/>
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    <LinearLayout android:id="@+id/w_row3" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical"
         android:paddingTop="3dp" android:paddingBottom="3dp">
         <TextView android:id="@+id/w_r3_emoji" android:layout_width="wrap_content"

@@ -35,5 +35,16 @@ for f in "${LIST[@]}"; do
   if ! node "$WORK/$f"; then FAIL=1; fi
 done
 
+if [ $FAIL -eq 0 ]; then
+  echo "── WidgetDaysTest.java"
+  export JAVA_HOME=${JAVA_HOME:-$(ls -d /root/.local/share/mise/installs/java/17* 2>/dev/null | head -1)}
+  rm -rf "$WORK/java"
+  mkdir -p "$WORK/java"
+  "$JAVA_HOME/bin/javac" -encoding UTF-8 -d "$WORK/java" \
+    "$ROOT/app/src/main/java/com/moe/countdown/WidgetDays.java" \
+    "$ROOT/scripts/tests/WidgetDaysTest.java"
+  "$JAVA_HOME/bin/java" -cp "$WORK/java" com.moe.countdown.WidgetDaysTest
+fi
+
 if [ $FAIL -eq 0 ]; then echo "全部通过 ✔"; else echo "有用例失败 ✘"; fi
 exit $FAIL

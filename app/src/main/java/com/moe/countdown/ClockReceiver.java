@@ -10,6 +10,8 @@ public class ClockReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent intent) {
         try {
             Reminders.rescheduleAll(c);
+            Widgets.refreshAll(c);
+            Widgets.ensureTick(c);
         } catch (Throwable ignored) { }
     }
 }

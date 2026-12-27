@@ -1412,6 +1412,25 @@ html[data-theme="dark"] .cp-bar { background: linear-gradient(180deg, rgba(36, 3
 .wg-item.on { border-color: #A8D8EA; background: rgba(168, 216, 234, 0.14); }
 .wg-thumb { height: 54px; border-radius: 11px; display: grid; place-items: center; font-size: 1.1rem; margin-bottom: 6px; box-shadow: var(--shadow-sm); }
 .wg-name { font-size: 0.68rem; color: var(--ink-2); }
+.wg-live { min-height: 104px; border-radius: 18px; padding: 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 11px; overflow: hidden; color: #5D5D5D; background: linear-gradient(145deg, #FFFFFF, #EAF6FB); box-shadow: var(--shadow-sm); }
+.wg-live-cute { background: linear-gradient(145deg, #FFF4E9, #FFDAC1); }
+.wg-live-progress { background: linear-gradient(145deg, #FFFFFF, #DDEEF6); }
+.wg-live-journal { background: linear-gradient(145deg, #FFF9EC, #EFE2CE); }
+.wg-live-glass { background: linear-gradient(145deg, rgba(255,255,255,.96), rgba(168,216,234,.62)); }
+.wg-live-liquid { color: #F2F7FA; background: linear-gradient(135deg, #86B5CA, #66859E 55%, #B8DDEA); }
+.wg-live-liquid_dark { color: #F2F7FA; background: linear-gradient(135deg, #334258, #202B3D 55%, #111828); border: 1px solid rgba(215,236,255,.38); }
+.wg-live-emoji { font-size: 1.3rem; }
+.wg-live-num { font-size: 2.25rem; line-height: 1; font-weight: 700; white-space: nowrap; }
+.wg-live-num span { font-size: .7rem; font-weight: 400; margin-left: 3px; }
+.wg-live-meta { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.wg-live-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
+.wg-live-meta small { opacity: .72; font-size: .66rem; }
+.wg-live-list { display: block; min-height: 128px; padding-top: 12px; padding-bottom: 12px; background: linear-gradient(145deg, #FFFFFF, #F5F0FB); }
+.wg-live-cap { color: #9B9B9B; font-size: .62rem; margin-bottom: 5px; }
+.wg-live-row { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: .72rem; }
+.wg-live-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.wg-live-row em { color: #9B9B9B; font-style: normal; font-weight: 600; white-space: nowrap; }
+.wg-live-empty { justify-content: center; color: var(--ink-3); font-size: .76rem; }
 .wg-breath { display: flex; gap: 8px; margin-top: 6px; }
 
 /* 日历页的节日入口 */

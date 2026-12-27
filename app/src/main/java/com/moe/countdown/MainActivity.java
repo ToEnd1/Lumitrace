@@ -494,23 +494,35 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean canNotify() {
-            if (Build.VERSION.SDK_INT >= 33) {
-                return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                        == PackageManager.PERMISSION_GRANTED;
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return false;
+            }
+            android.app.NotificationManager nm = (android.app.NotificationManager)
+                    getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null || !nm.areNotificationsEnabled()) return false;
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.app.NotificationChannel ch = nm.getNotificationChannel(Reminders.CHANNEL);
+                return ch == null || ch.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE;
             }
             return true;
         }
 
         @JavascriptInterface
-        public void requestNotify() {
-            if (Build.VERSION.SDK_INT >= 33) {
+        public boolean requestNotify() {
+            if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFY);
                     }
                 });
+                return true;
             }
+            return false;
         }
 
         @JavascriptInterface
@@ -729,6 +741,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int downloadApk(final String url) {
             return ApkInstaller.download(MainActivity.this, url);
+        }
+
+        @JavascriptInterface
+        public boolean canInstallApk() {
+            return ApkInstaller.canInstall(MainActivity.this);
         }
 
         /* 下载进度：{"state":0-3,"percent":0-100} */

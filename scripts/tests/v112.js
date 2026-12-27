@@ -45,6 +45,14 @@ async function main() {
   check('每个日子一条分片', shards.length === 6, shards.length);
   check('旧整包 key 已不存在', w.localStorage.getItem('moe_countdown_v1') === null);
 
+  console.log('== 1.1 小组件跨天数据 ==');
+  let widgetData = null;
+  w.Native.setWidgetData = (raw) => { widgetData = JSON.parse(raw); };
+  w.Native2.pushWidget();
+  check('推送原始日期与目标日期', widgetData.list.every((e) => e.base && e.target && e.repeat));
+  const lunarWidget = widgetData.list.find((e) => e.repeat === 'lunar_year');
+  check('农历日子带离线目标序列', !!lunarWidget && lunarWidget.lunarTargets.length === 8);
+
   console.log('== 2 写节流 ==');
   const ev = w.Store.add({ title: '性能测试', date: '2026-06-01', cat: 'cat_other' });
   check('新增后立刻不落盘（节流）', w.localStorage.getItem('moe_ev_' + ev.id) === null);
@@ -80,6 +88,48 @@ async function main() {
   check('强制更新标题', /需要更新/.test(head), head);
   check('强制更新没有稍后按钮', !w.document.querySelector('#upLater'));
   w.UI.closeSheet();
+  await sleep(200);
+
+  console.log('== 3.1 安装授权与下载恢复 ==');
+  let downloadCalls = 0;
+  w.Native.downloadApk = () => { downloadCalls++; return 1; };
+  w.Native.canInstallApk = () => false;
+  w.__onUpdate(JSON.stringify({ versionCode: 101, versionName: '10.1' }), '');
+  await sleep(300);
+  w.document.querySelector('#upGo').click();
+  w.__onResume();
+  check('拒绝安装授权不会循环跳设置', downloadCalls === 1, downloadCalls);
+  check('拒绝授权后保留重试提示', /还未允许/.test((w.document.querySelector('#upProgTxt') || {}).textContent || ''));
+  w.UI.closeSheet();
+  await sleep(200);
+
+  w.Native.downloadApk = () => 0;
+  w.Native.apkStatus = () => JSON.stringify({ state: 0, percent: 0 });
+  w.__onUpdate(JSON.stringify({ versionCode: 102, versionName: '10.2' }), '');
+  await sleep(300);
+  w.document.querySelector('#upGo').click();
+  await sleep(900);
+  check('失效状态给出重试提示', /重新下载/.test((w.document.querySelector('#upProgTxt') || {}).textContent || ''));
+  check('重试按钮恢复可点击', !w.document.querySelector('#upGo').disabled);
+  w.UI.closeSheet();
+  await sleep(200);
+
+  let notifySettings = 0;
+  w.Native.canNotify = () => false;
+  w.Native.requestNotify = () => false;
+  w.Native.openNotifySettings = () => { notifySettings++; };
+  w.Permissions.open();
+  await sleep(250);
+  w.document.querySelector('[data-act="notify"]').click();
+  check('系统通知禁用时可打开设置', notifySettings === 1, notifySettings);
+  w.document.querySelector('#permBack').click();
+  await sleep(200);
+
+  let permRefreshed = 0;
+  w.Permissions.refresh = () => { permRefreshed++; };
+  w.__onResume();
+  w.__onNotifyPermission(true);
+  check('系统设置返回后刷新权限状态', permRefreshed === 2, permRefreshed);
 
   console.log('== 4 搜索：筛选 / 高亮 / 最近 ==');
   w.Search.open();

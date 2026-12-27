@@ -90,7 +90,7 @@
 
       '<div class="setting-group"><div class="group-cap">设置</div>' +
       row('bell', '通知提醒', st.notify.on ? '已开启' : '已关闭', 'mNotify') +
-      row('cloud', '桌面小组件', ({ minimal: '极简', cute: '可爱', progress: '进度', journal: '手账', glass: '毛玻璃', liquid: '液态玻璃', list: '列表' }[st.widget && st.widget.style] || '极简'), 'mWidget') +
+      row('cloud', '桌面小组件', ({ minimal: '极简', cute: '可爱', progress: '进度', journal: '手账', glass: '毛玻璃', liquid: '液态玻璃', liquid_dark: '暗夜玻璃', list: '列表' }[st.widget && st.widget.style] || '极简'), 'mWidget') +
       row('info', '权限与保活', '让提醒准时到达', 'mPerm') +
       row('lock', '隐私保护', st.lock.enabled ? '已开启密码锁' : '未开启', 'mPrivacy') +
       row('refresh', '检查更新', '当前 ' + versionText(), 'mUpdate') +
@@ -567,6 +567,31 @@
   /* ---------- 小组件设置 ---------- */
   function openWidgetSheet() {
     var cfg = Store.settings().widget || { style: 'minimal', breathe: 'light' };
+
+    function previewHTML(style) {
+      var events = Calc.sorted(Store.events().filter(function (e) { return !e.archived; })).slice(0, 4);
+      if (!events.length) {
+        return '<div class="wg-live wg-live-empty">还没有日子，先在首页添加一个吧</div>';
+      }
+      if (style === 'list') {
+        var rows = events.map(function (ev) {
+          var inf = Calc.info(ev);
+          var label = inf.isToday ? '今天' : (inf.isPast ? '已经' : '还有');
+          return '<div class="wg-live-row"><span>' + UI.esc(ev.emoji || '✨') + '</span>' +
+            '<b>' + UI.esc(ev.title || '未命名') + '</b>' +
+            '<em>' + label + ' ' + inf.absDays + '</em></div>';
+        }).join('');
+        return '<div class="wg-live wg-live-list"><div class="wg-live-cap">最近的几天</div>' + rows + '</div>';
+      }
+      var ev = events[0], inf = Calc.info(ev);
+      var label = inf.isToday ? '今天' : (inf.isPast ? '已经' : '还有');
+      return '<div class="wg-live wg-live-' + UI.esc(style) + '">' +
+        '<div class="wg-live-emoji">' + UI.esc(ev.emoji || '✨') + '</div>' +
+        '<div class="wg-live-num">' + inf.absDays + '<span>天</span></div>' +
+        '<div class="wg-live-meta"><b>' + label + ' · ' + UI.esc(ev.title || '未命名') + '</b>' +
+        '<small>' + UI.esc(Calc.fmtCN(inf.target) + ' ' + Calc.weekdayShort(inf.target)) + '</small></div></div>';
+    }
+
     var styles = [
       ['minimal', '极简', 'linear-gradient(150deg,#FFFFFF,#EAF6FB)', '5'],
       ['cute', '可爱', 'linear-gradient(150deg,#FFEFE3,#FFDAC1)', '☁'],
@@ -574,6 +599,7 @@
       ['journal', '手账', 'linear-gradient(150deg,#FFF9EC,#EFE2CE)', '✎'],
       ['glass', '毛玻璃', 'linear-gradient(150deg,rgba(255,255,255,.95),rgba(168,216,234,.5))', '◍'],
       ['liquid', '液态玻璃', 'linear-gradient(150deg,rgba(255,255,255,.55),rgba(190,225,255,.22))', '💧'],
+      ['liquid_dark', '暗夜玻璃', 'linear-gradient(150deg,#334258,#111828)', '◐'],
       ['list', '列表', 'linear-gradient(150deg,#FFFFFF,#F5F0FB)', '≡']
     ];
     var grid = styles.map(function (s) {
@@ -589,6 +615,8 @@
       '<div class="sheet-head"><span class="grabber"></span><span class="title">桌面小组件</span>' +
       '<button class="icon-btn plain" id="wgClose">' + icon('close', 20) + '</button></div>' +
       '<div class="sheet-body">' +
+      '<div class="cap">' + icon('sparkle', 14) + '真实数据预览</div>' +
+      '<div id="wgLive">' + previewHTML(cfg.style) + '</div>' +
       '<div class="cap">' + icon('sparkle', 14) + '样式（2×2 和 4×2 都支持）</div>' +
       '<div class="wg-grid">' + grid + '</div>' +
       '<div class="cap" style="margin-top:16px">' + icon('heart', 14) + '呼吸感</div>' +
@@ -609,7 +637,7 @@
           b.onclick = function () {
             Store.setSetting('widget.style', b.getAttribute('data-style'));
             if (Native2.pushWidget) Native2.pushWidget();
-            UI.toast('已切换样式，回到桌面就能看到');
+            UI.toast('预览已更新，可在桌面添加对应小组件');
             openWidgetSheet();
           };
         });

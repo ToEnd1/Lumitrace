@@ -47,7 +47,8 @@
   function onAction(key) {
     if (key === 'notify') {
       if (Native2.canNotify()) { Native2.openNotifySettings(); return; }
-      Native2.requestNotify();
+      var requested = Native2.requestNotify();
+      if (!requested) Native2.openNotifySettings();
       setTimeout(refreshAll, 800);
     } else if (key === 'exact') {
       Native2.openExactAlarmSettings();

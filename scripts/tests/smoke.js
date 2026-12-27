@@ -34,6 +34,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('分类卡片', w.document.querySelectorAll('.cat-card').length > 0);
   check('日历格子', w.document.querySelectorAll('.cal-cell').length > 0, w.document.querySelectorAll('.cal-cell').length);
 
+  console.log('== 小组件 2.0 ==');
+  w.document.querySelector('#mWidget').click();
+  await sleep(250);
+  const previewTitle = w.Calc.sorted(w.Store.events().filter((e) => !e.archived))[0].title;
+  check('预览使用真实日子', (w.document.querySelector('#wgLive') || {}).textContent.includes(previewTitle));
+  check('提供暗夜液态玻璃', !!w.document.querySelector('[data-style="liquid_dark"]'));
+  w.document.querySelector('[data-style="liquid_dark"]').click();
+  await sleep(250);
+  check('暗夜预览已切换', !!w.document.querySelector('.wg-live-liquid_dark'));
+  w.document.querySelector('[data-style="list"]').click();
+  await sleep(250);
+  check('列表预览显示四个真实日子', w.document.querySelectorAll('.wg-live-row').length === 4);
+  w.UI.closeSheet();
+  await sleep(220);
+
   console.log('== 编辑器 / 详情 ==');
   w.Editor.open(null);
   await sleep(300);

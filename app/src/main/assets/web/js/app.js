@@ -219,11 +219,15 @@
     if (txt) txt.textContent = text || '';
   }
 
-  function goDownload(info, sheet, btn) {
+  function goDownload(info, sheet, btn, fromResume) {
     var url = info.url || 'https://37rnn4ljbto3gh8kkjv.traesite.cn/';
+    if (fromResume && Native2.canInstallApk && !Native2.canInstallApk()) {
+      setProg(sheet, 0, '还未允许「安装未知应用」，准备好后点下方按钮重试');
+      return;
+    }
     var r = Native2.downloadApk ? Native2.downloadApk(url) : -1;
     if (r === 1) {
-      retryApk = function () { goDownload(info, sheet, btn); };
+      retryApk = function (resume) { goDownload(info, sheet, btn, resume); };
       setProg(sheet, 0, '在接下来的设置里允许「安装未知应用」，返回后会自动继续');
       return;
     }
@@ -239,7 +243,11 @@
     dlTimer = setInterval(function () {
       var st = Native2.apkStatus();
       if (!st) return;
-      if (st.state === 1) {
+      if (st.state === 0) {
+        stopPoll();
+        if (btn) { btn.disabled = false; btn.textContent = '重新下载'; }
+        setProg(sheet, 0, '下载任务已失效，请点「重新下载」重试');
+      } else if (st.state === 1) {
         setProg(sheet, st.percent || 0, '正在下载 ' + (st.percent || 0) + '%');
       } else if (st.state === 2) {
         stopPoll();
@@ -257,9 +265,10 @@
 
   /* 从系统设置页回来时，继续刚才被打断的下载 */
   w.__onResume = function () {
+    if (w.Permissions) w.Permissions.refresh();
     var fn = retryApk;
     retryApk = null;
-    if (fn) fn();
+    if (fn) fn(true);
   };
 
   function showUpdate(info, force) {
@@ -354,6 +363,7 @@
   };
 
   w.__onNotifyPermission = function (ok) {
+    if (w.Permissions) w.Permissions.refresh();
     UI.toast(ok ? '通知权限已开启 ♪' : '未开启通知权限');
   };
 

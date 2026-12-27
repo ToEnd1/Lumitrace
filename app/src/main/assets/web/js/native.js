@@ -119,7 +119,10 @@
     var r = call('canNotify');
     return r === null ? true : !!r;
   }
-  function requestNotify() { call('requestNotify'); }
+  function requestNotify() {
+    var r = call('requestNotify');
+    return r === true || r === 'true';
+  }
   function canExactAlarm() {
     var r = call('canExactAlarm');
     return r === null ? true : !!r;
@@ -169,6 +172,10 @@
   function installApk() {
     if (!N || typeof N.installApk !== 'function') return false;
     try { return !!N.installApk(); } catch (e) { return false; }
+  }
+  function canInstallApk() {
+    if (!N || typeof N.canInstallApk !== 'function') return true;
+    try { return !!N.canInstallApk(); } catch (e) { return false; }
   }
 
   /* 系统级指纹 / 面容 / 锁屏密码验证（KeyguardManager，不引 AndroidX） */
@@ -294,6 +301,16 @@
     var inf = C.info(ev);
     var subs = ev.subtasks || [];
     var done = subs.filter(function (t) { return t && t.done; }).length;
+    var lunarYear = ev.cal === 'lunar' && (ev.repeat || 'none') === 'year';
+    var lunarTargets = [];
+    if (lunarYear) {
+      var cursor = C.today();
+      for (var i = 0; i < 8; i++) {
+        var occurrence = C.occurrence(ev, cursor);
+        lunarTargets.push(C.toISO(occurrence));
+        cursor = C.addDays(occurrence, 1);
+      }
+    }
     return {
       id: ev.id,
       title: ev.title,
@@ -306,6 +323,11 @@
       subDone: done,
       subTotal: subs.length,
       date: C.toISO(yearDate(ev)),
+      base: ev.date,
+      target: C.toISO(inf.target),
+      repeat: lunarYear ? 'lunar_year' : (ev.repeat || 'none'),
+      everyN: parseInt(ev.everyN, 10) || 1,
+      lunarTargets: lunarTargets,
       type: ev.mode === 'up' ? 'up' : 'down'
     };
   }
@@ -373,6 +395,7 @@
     downloadApk: downloadApk,
     apkStatus: apkStatus,
     installApk: installApk,
+    canInstallApk: canInstallApk,
     canUnlock: canUnlock,
     unlock: unlock,
     pickImage: pickImage,
