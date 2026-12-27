@@ -312,7 +312,7 @@
       '</div>' +
       '<div class="detail-body">' +
       '<div class="precise-box">' +
-      '<div class="precise-title">' + (inf.isPast ? '已经过去' : '距离这一天还有') + '</div>' +
+      '<div class="precise-title">' + (inf.target.getTime() <= Date.now() ? '已经过去' : '距离这一天还有') + '</div>' +
       '<div class="precise-line" id="preciseLine"><span class="caret"></span></div>' +
       '</div>' +
       '<div class="detail-card d-sec">' + secHead('日子信息') + infoHTML(ev, inf) + '</div>' +
@@ -356,7 +356,10 @@
 
     function mount() {
       line.innerHTML = preciseHTML();
-      tickTimer = w.Clock.run(line, target);
+      tickTimer = w.Clock.run(line, target, function () {
+        var title = document.querySelector('.precise-title');
+        if (title) title.textContent = '已经过去';
+      });
     }
 
     if (!anim) { mount(); return; }
@@ -394,6 +397,7 @@
       row('pin', isPinned ? '取消置顶' : '置顶到首页', 'mPin') +
       row('archive', isArch ? '取消归档' : '归档这个日子', 'mArch') +
       row('lock', ev.locked ? '关闭密码锁' : '设置密码锁', 'mLock') +
+      row('grid', '添加小组件到桌面', 'mAddWidget') +
       row('share', '生成分享卡片', 'mShare') +
       '</div>' +
       '<div class="setting-group">' +
@@ -432,6 +436,10 @@
               UI.toast('密码锁已开启');
             });
           }
+        };
+        $('#mAddWidget', sheet).onclick = function () {
+          UI.closeSheet();
+          Native2.pinWidget(Store.settings().widget.style, ev.id);
         };
         $('#mShare', sheet).onclick = function () { UI.closeSheet(); Share.open(ev.id); };
         $('#mDel', sheet).onclick = function () {

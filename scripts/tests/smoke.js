@@ -14,7 +14,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       w.Native = {
         toast: () => {}, vibrate: () => {}, setBars: () => {}, buildCode: () => 13, version: () => '1.12',
         checkUpdate: () => {}, canUnlock: () => true, widgetBindings: () => '{}',
-        setWidgetData: () => {}, scheduleReminder: () => {}, cancelReminder: () => {}
+        setWidgetData: () => {}, scheduleReminder: () => {}, cancelReminder: () => {},
+        pinWidget: (style, eid) => { w.__lastPin = { style, eid }; return 0; },
+        openUrl: (url) => { w.__openedUrl = url; }
       };
     }
   });
@@ -33,6 +35,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('首页事件行', w.document.querySelectorAll('.event-row').length > 0);
   check('分类卡片', w.document.querySelectorAll('.cat-card').length > 0);
   check('日历格子', w.document.querySelectorAll('.cal-cell').length > 0, w.document.querySelectorAll('.cal-cell').length);
+  check('流光层位于内容后方', w.getComputedStyle(w.document.querySelector('.aura')).zIndex === '0');
+  w.document.querySelector('#mFeedback').click();
+  await sleep(30);
+  check('意见反馈直达 GitHub Issues', !!w.__openedUrl && w.__openedUrl.startsWith('https://github.com/ToEnd1/Lumitrace/issues/new?') && decodeURIComponent(w.__openedUrl).includes('App 版本'));
+  w.Store.setSetting('theme', 'dark');
+  w.App.applyPrefs();
+  w.Home.render();
+  check('深色首页不残留浅色皮肤', !w.document.querySelector('#page-home').style.background);
+  check('深色聚焦卡使用暗色配色', w.getComputedStyle(w.document.querySelector('.focus-card')).color === 'rgb(242, 237, 231)');
+  w.Store.setSetting('theme', 'light');
+  w.App.applyPrefs();
+  w.Home.render();
+  w.App.switchTab('me');
+  await sleep(180);
 
   console.log('== 小组件 2.0 ==');
   w.document.querySelector('#mWidget').click();
@@ -46,8 +62,62 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   w.document.querySelector('[data-style="list"]').click();
   await sleep(250);
   check('列表预览显示四个真实日子', w.document.querySelectorAll('.wg-live-row').length === 4);
-  w.UI.closeSheet();
-  await sleep(220);
+  w.document.querySelector('#wgPin').click();
+  await sleep(320);
+  check('设置页调用系统固定所选样式', !!w.__lastPin && w.__lastPin.style === 5 && w.__lastPin.eid === '');
+
+  console.log('== 精确时间秒表 ==');
+  w.Store.setSetting('preciseHome', true);
+  w.App.switchTab('home');
+  w.Home.render();
+  await sleep(350);
+  check('首页顶部有时间胶囊入口', !!w.document.querySelector('#homeCapsule'));
+  w.document.querySelector('#homeCapsule').click();
+  await sleep(100);
+  check('顶部入口打开胶囊列表', !!w.document.querySelector('#cpListBody'));
+  w.document.querySelector('#cpBack').click();
+  await sleep(360);
+  const prevSecond = w.document.querySelector('.clk-prev');
+  const curSecond = w.document.querySelector('.clk-cur');
+  check('上一秒残影默认隐藏', !!prevSecond && w.getComputedStyle(prevSecond).opacity === '0');
+  check('当前秒数保持两位数字', !!curSecond && /^\d{2}$/.test(curSecond.textContent), curSecond && curSecond.textContent);
+  const targetTime = new Date(2027, 0, 1, 0, 0, 0);
+  const beforeTarget = w.Calc.precise(targetTime, new Date(2026, 11, 31, 23, 59, 59));
+  const afterTarget = w.Calc.precise(targetTime, new Date(2027, 0, 1, 0, 0, 1));
+  check('目标前一秒计算正确', !beforeTarget.past && beforeTarget.s === 1 && beforeTarget.d === 0);
+  check('目标后一秒计算正确', afterTarget.past && afterTarget.s === 1 && afterTarget.d === 0);
+
+  const clockHost = w.document.createElement('div');
+  clockHost.innerHTML = w.Clock.markup();
+  w.document.body.appendChild(clockHost);
+  let crossings = 0;
+  const clockRunner = w.Clock.run(clockHost, new Date(Date.now() + 400), () => { crossings++; });
+  await sleep(1800);
+  check('跨过目标时刻只回调一次', crossings === 1, crossings);
+  await sleep(1100);
+  check('持续计时不会重复回调', crossings === 1, crossings);
+  clockRunner.stop();
+  clockHost.remove();
+
+  const todayEvent = w.Store.add({ title: '今天计时测试', date: w.Calc.toISO(new Date()), cat: 'cat_other', pinned: true });
+  w.Home.render();
+  await sleep(120);
+  check('目标当天首页显示今天', !!w.document.querySelector('.focus-today') && !w.document.querySelector('#focusPrecise'));
+
+  const testCapsule = w.Store.addCapsule({ title: '到点切换测试', to: '自己', content: '测试', openAt: w.Calc.toISO(w.Calc.addDays(w.Calc.today(), 1)) });
+  const originalClockRun = w.Clock.run;
+  let capsuleOnPast = null;
+  w.Clock.run = function (el, target, onPast) { capsuleOnPast = onPast; return { stop() {} }; };
+  w.Capsule.openView(testCapsule.id);
+  await sleep(100);
+  w.Store.updateCapsule(testCapsule.id, { openAt: w.Calc.toISO(new Date()) });
+  if (capsuleOnPast) capsuleOnPast();
+  await sleep(50);
+  check('胶囊到点自动显示开启按钮', !!w.document.querySelector('#cpOpen'));
+  w.Clock.run = originalClockRun;
+  w.document.querySelector('#cvBack').click();
+  await sleep(360);
+  w.Store.removeCapsule(testCapsule.id);
 
   console.log('== 编辑器 / 详情 ==');
   w.Editor.open(null);
@@ -61,6 +131,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(300);
   check('详情页打开', !!w.document.querySelector('.detail-hero'));
   check('详情分区', w.document.querySelectorAll('.group-cap, .detail-card').length >= 2);
+  w.document.querySelector('#dMore').click();
+  await sleep(80);
+  check('详情菜单有添加小组件入口', !!w.document.querySelector('#mAddWidget'));
+  w.document.querySelector('#mAddWidget').click();
+  await sleep(320);
+  check('详情入口传递当前日子', !!w.__lastPin && w.__lastPin.eid === id);
+  w.__onBack();
+  await sleep(260);
+  w.Detail.open(todayEvent.id);
+  await sleep(350);
+  check('目标当天详情标题显示已经过去', (w.document.querySelector('.precise-title') || {}).textContent === '已经过去');
+  w.__onBack();
+  await sleep(260);
+  w.Store.remove(todayEvent.id);
+  w.Home.render();
 
   console.log('== 工具页 ==');
   try { w.Stats.open(); await sleep(250); check('我的日子打开', w.document.querySelectorAll('.screen').length > 0); } catch (e) { check('我的日子打开', false, e.message); }

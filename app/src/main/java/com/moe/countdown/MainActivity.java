@@ -3,6 +3,9 @@ package com.moe.countdown;
 import android.Manifest;
 import android.app.Activity;
 import android.app.KeyguardManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -65,7 +68,7 @@ public class MainActivity extends Activity {
         Reminders.ensurePeriodic(this);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#FDF6F0"));
+        root.setBackgroundColor(Color.parseColor("#FAF7F2"));
         web = new WebView(this);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -91,7 +94,7 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setLongClickable(false);
         web.setHapticFeedbackEnabled(false);
-        web.setBackgroundColor(Color.parseColor("#FDF6F0"));
+        web.setBackgroundColor(Color.parseColor("#FAF7F2"));
 
         web.addJavascriptInterface(new Bridge(), "Native");
 
@@ -758,6 +761,32 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean installApk() {
             return ApkInstaller.install(MainActivity.this);
+        }
+
+        /* 请求系统把小组件固定到桌面：0 已请求 / 1 桌面不支持 / 2 请求失败 */
+        @JavascriptInterface
+        public int pinWidget(final int style, final String eid) {
+            if (Build.VERSION.SDK_INT < 26) return 1;
+            try {
+                AppWidgetManager manager = AppWidgetManager.getInstance(MainActivity.this);
+                if (manager == null || !manager.isRequestPinAppWidgetSupported()) return 1;
+                SharedPreferences sp = getSharedPreferences(Widgets.PREFS, MODE_PRIVATE);
+                sp.edit().putString("pending_pin_eid", eid == null ? "" : eid)
+                        .putLong("pending_pin_at", System.currentTimeMillis()).apply();
+                Intent done = new Intent(MainActivity.this, WidgetPinReceiver.class);
+                done.putExtra("eid", eid == null ? "" : eid);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+                // 系统需要回填 EXTRA_APPWIDGET_ID，Android 12+ 这里必须允许 mutable
+                if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
+                PendingIntent callback = PendingIntent.getBroadcast(
+                        MainActivity.this, 4200 + style, done, flags);
+                boolean ok = manager.requestPinAppWidget(
+                        new ComponentName(MainActivity.this, Widgets.cls(style)), null, callback);
+                if (!ok) sp.edit().remove("pending_pin_eid").remove("pending_pin_at").apply();
+                return ok ? 0 : 2;
+            } catch (Throwable ignored) {
+                return 2;
+            }
         }
 
         @JavascriptInterface

@@ -248,7 +248,7 @@
   }
 
   /* 60fps 驱动：进度条匀速扫过；秒数用双层交叉滑动，避免硬跳 */
-  function clockRun(el, target) {
+  function clockRun(el, target, onPast) {
     var t = target instanceof Date ? target.getTime() : new Date(target).getTime();
     var C = w.Calc;
     var anim = !document.documentElement.classList.contains('anim-off');
@@ -260,6 +260,7 @@
     var curB = el.querySelector('.clk-cur');
     var fill = el.querySelector('.clk-fill');
     var lastSec = -1, lastSText = null, raf = 0, timer = 0, stopped = false;
+    var pastNotified = t < Date.now();
 
     function rollSec(text) {
       if (lastSText === text || !curB) return;
@@ -292,6 +293,10 @@
         if (u.k === 's') { rollSec(s); continue; }
         if (texts[u.k] !== s) { node.querySelector('b').textContent = s; texts[u.k] = s; }
       }
+      if (p.past && !pastNotified) {
+        pastNotified = true;
+        if (typeof onPast === 'function') onPast();
+      }
     }
 
     function frame() {
@@ -302,7 +307,7 @@
       if (fill) fill.style.transform = 'scaleX(' + prog.toFixed(3) + ')';
       var sec = Math.floor(Math.abs(t - now.getTime()) / 1000);
       if (sec !== lastSec) { lastSec = sec; paint(now); }
-      raf = requestAnimationFrame(frame);
+      if (!stopped) raf = requestAnimationFrame(frame);
     }
 
     if (anim) {
@@ -310,7 +315,16 @@
     } else {
       paint(new Date());
       if (fill) fill.style.transform = 'scaleX(1)';
-      timer = setInterval(function () { if (!stopped) paint(new Date()); }, 1000);
+      timer = setInterval(function () {
+        if (stopped) return;
+        if (!document.body.contains(el)) {
+          stopped = true;
+          clearInterval(timer);
+          timer = 0;
+          return;
+        }
+        paint(new Date());
+      }, 1000);
     }
 
     return {

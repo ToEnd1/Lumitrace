@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -184,7 +185,8 @@ public class Widgets {
                 mid.set(Calendar.MINUTE, 0);
                 mid.set(Calendar.SECOND, 0);
                 mid.set(Calendar.MILLISECOND, 0);
-                v.setChronometer(chrono, mid.getTimeInMillis(), "今天还剩 %s", true);
+                long base = SystemClock.elapsedRealtime() + mid.getTimeInMillis() - System.currentTimeMillis();
+                v.setChronometer(chrono, base, "今天还剩 %s", true);
                 if (Build.VERSION.SDK_INT >= 24) {
                     v.setChronometerCountDown(chrono, true);
                 }

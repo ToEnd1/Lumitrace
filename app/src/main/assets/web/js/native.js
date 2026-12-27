@@ -18,7 +18,7 @@
   /* 状态栏与导航栏跟随主题 */
   function applyBars() {
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    var bg = dark ? '#241F26' : '#FDF6F0';
+    var bg = dark ? '#181A1E' : '#FAF7F2';
     call('setBars', [bg, !dark]);
   }
 
@@ -332,6 +332,30 @@
     };
   }
 
+  /* 请求系统固定小组件；是否支持由当前桌面决定 */
+  function pinWidget(style, eid) {
+    if (!isAndroid() || typeof N.pinWidget !== 'function') {
+      w.UI.toast('请在 Android App 中使用系统添加小组件功能');
+      return false;
+    }
+    var styles = { minimal: 0, cute: 1, progress: 2, journal: 3, glass: 4, list: 5, liquid: 6, liquid_dark: 7 };
+    var idx = Object.prototype.hasOwnProperty.call(styles, style) ? styles[style] : 5;
+    pushWidget();
+    var result;
+    try { result = N.pinWidget(idx, eid || ''); }
+    catch (e) { result = 2; }
+    if (result === 0) {
+      w.UI.toast('请在系统弹窗中确认添加，之后可回桌面长按移动位置');
+      return true;
+    }
+    if (result === 1) {
+      w.UI.toast('当前系统桌面不支持应用内添加，请从桌面小组件列表添加');
+    } else {
+      w.UI.toast('系统未能打开添加窗口，请检查桌面权限后重试');
+    }
+    return false;
+  }
+
   /* 把首页数据推给桌面小组件（含每个组件单独绑定的日子） */
   function pushWidget() {
     if (!isAndroid()) return;
@@ -375,6 +399,7 @@
     clearCapsule: clearCapsule,
     syncAllCapsules: syncAllCapsules,
     pushWidget: pushWidget,
+    pinWidget: pinWidget,
     saveImage: saveImage,
     shareImage: shareImage,
     shareText: shareText,

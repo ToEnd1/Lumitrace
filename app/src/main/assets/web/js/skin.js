@@ -240,7 +240,8 @@
     var page = document.querySelector('#page-home');
     if (!page) return;
     var s = current();
-    page.style.background = 'linear-gradient(180deg, ' + s.skin.a + ' 0%, ' + s.skin.b + ' 40%, #FDF6F0 82%)';
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    page.style.background = dark ? '' : 'linear-gradient(180deg, ' + s.skin.a + ' 0%, ' + s.skin.b + ' 40%, #FAF7F2 82%)';
     startDeco(page, { key: s.key, deco: s.skin.deco });
   }
 

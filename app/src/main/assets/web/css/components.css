@@ -5,6 +5,7 @@
   background: var(--card);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow);
+  border: 1px solid var(--card-line);
   padding: 16px;
 }
 .card.tight { padding: 12px 14px; }
@@ -22,13 +23,13 @@
   font-size: 0.98rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  transition: transform 0.16s ease, filter 0.16s, box-shadow 0.2s;
+  transition: transform 0.3s var(--ease-flow), filter 0.24s var(--ease-soft), box-shadow 0.3s var(--ease-soft);
 }
-.btn:active { transform: scale(0.96); }
+.btn:active { transform: scale(0.975); filter: brightness(0.98); }
 .btn-primary {
-  background: linear-gradient(135deg, #FFC5B9, var(--peach));
-  color: #6B4B44;
-  box-shadow: 0 8px 18px rgba(255, 155, 140, 0.34);
+  background: linear-gradient(135deg, #F7CFC3, var(--peach));
+  color: #624A43;
+  box-shadow: 0 10px 24px rgba(210, 132, 113, 0.25);
 }
 .btn-blue {
   background: linear-gradient(135deg, #C5E7F3, var(--blue));
@@ -69,7 +70,7 @@
   align-items: center;
   gap: 5px;
   box-shadow: var(--shadow-sm);
-  transition: all 0.2s ease;
+  transition: transform 0.3s var(--ease-flow), background 0.3s var(--ease-soft), color 0.24s var(--ease-soft), box-shadow 0.3s var(--ease-soft);
 }
 .chip.active {
   background: linear-gradient(135deg, #C9E9F4, var(--blue));
@@ -116,7 +117,7 @@
 }
 .group-title .arrow {
   color: var(--ink-3);
-  transition: transform 0.24s ease;
+  transition: transform 0.34s var(--ease-flow);
 }
 .group-title.collapsed .arrow { transform: rotate(-90deg); }
 .group-title .more {
@@ -147,7 +148,7 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16);
-  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.34s var(--ease-flow);
 }
 .switch.on { background: linear-gradient(135deg, #BFE7D5, var(--mint)); }
 .switch.on::after { transform: translateX(20px); }
@@ -201,7 +202,7 @@
   border-radius: 12px;
   font-size: 0.85rem;
   color: var(--ink-2);
-  transition: all 0.2s ease;
+  transition: background 0.3s var(--ease-soft), color 0.24s var(--ease-soft), box-shadow 0.3s var(--ease-soft), transform 0.3s var(--ease-flow);
 }
 .segmented button.active {
   background: var(--card);
@@ -215,6 +216,7 @@
   background: var(--card);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow);
+  border: 1px solid var(--card-line);
   overflow: hidden;
   margin-bottom: 14px;
 }
@@ -225,7 +227,7 @@
   padding: 15px 16px;
   min-height: 56px;
   position: relative;
-  transition: background 0.16s;
+  transition: background 0.26s var(--ease-soft), transform 0.3s var(--ease-flow);
 }
 .setting-row + .setting-row::before {
   content: "";
@@ -270,11 +272,12 @@
   align-items: center;
   justify-content: space-around;
   background: var(--white-80);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
-  backdrop-filter: blur(18px) saturate(1.3);
-  border-radius: 26px;
-  box-shadow: 0 10px 30px rgba(160, 138, 128, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
-  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0.28, 1), opacity 0.2s;
+  -webkit-backdrop-filter: blur(22px) saturate(1.18);
+  backdrop-filter: blur(22px) saturate(1.18);
+  border-radius: 24px;
+  border: 1px solid var(--card-line);
+  box-shadow: 0 14px 36px rgba(75, 105, 112, 0.14);
+  transition: transform 0.42s var(--ease-flow), opacity 0.3s var(--ease-soft);
 }
 html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
 .tabbar.hide { transform: translateY(120%); opacity: 0; }
@@ -294,7 +297,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
 }
 .tab svg { width: 23px; height: 23px; }
 .tab.active { color: #6E93A3; }
-.tab.active svg { animation: tabPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tab.active svg { animation: tabPop 0.4s var(--ease-flow); }
 .tab.active::after {
   content: "";
   position: absolute;
@@ -317,12 +320,12 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #6B4B44;
-  background: linear-gradient(140deg, #FFCFC4, var(--peach));
-  box-shadow: 0 12px 24px rgba(255, 155, 140, 0.42), 0 2px 0 rgba(255, 255, 255, 0.4) inset;
-  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.24s;
+  color: #5F4942;
+  background: linear-gradient(140deg, #F8D3C8, var(--peach));
+  box-shadow: 0 14px 30px rgba(210, 132, 113, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.62);
+  transition: transform 0.4s var(--ease-flow), opacity 0.3s var(--ease-soft), box-shadow 0.3s var(--ease-soft);
 }
-.fab:active { transform: scale(0.9) rotate(90deg); }
+.fab:active { transform: scale(0.92); }
 .fab.hide { transform: scale(0.4); opacity: 0; pointer-events: none; }
 .fab svg { width: 26px; height: 26px; }
 
@@ -336,7 +339,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   backdrop-filter: blur(2px);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.28s ease, visibility 0.28s;
+  transition: opacity 0.32s var(--ease-soft), visibility 0.32s;
   display: flex;
   align-items: flex-end;
 }
@@ -347,7 +350,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   background: var(--bg);
   border-radius: 28px 28px 0 0;
   transform: translateY(102%);
-  transition: transform 0.36s cubic-bezier(0.32, 0.72, 0.28, 1);
+  transition: transform 0.42s var(--ease-flow);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -420,7 +423,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   padding: 22px 20px 16px;
   box-shadow: var(--shadow-lg);
   transform: scale(0.92) translateY(10px);
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.36s var(--ease-flow);
 }
 .modal-mask.show .modal { transform: none; }
 .modal .m-title {
@@ -455,7 +458,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   z-index: 99;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 0.26s var(--ease-soft), transform 0.36s var(--ease-flow);
   max-width: 80vw;
   text-align: center;
   -webkit-backdrop-filter: blur(6px);

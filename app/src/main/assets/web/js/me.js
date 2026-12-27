@@ -95,7 +95,7 @@
       row('lock', '隐私保护', st.lock.enabled ? '已开启密码锁' : '未开启', 'mPrivacy') +
       row('refresh', '检查更新', '当前 ' + versionText(), 'mUpdate') +
       row('info', '关于应用', versionText(), 'mAbout') +
-      row('msg', '意见反馈', '', 'mFeedback') +
+      row('msg', '意见反馈', 'GitHub Issues', 'mFeedback') +
       '</div>' +
       '<div style="text-align:center;font-size:.68rem;color:var(--ink-3);padding:6px 0 18px">' +
       '数据只存在本机 · 仅在检查更新时联网' +
@@ -540,28 +540,11 @@
   }
 
   function feedback() {
-    UI.openSheet(
-      '<div class="sheet-head"><span class="grabber"></span><span class="title">意见反馈</span>' +
-      '<button class="icon-btn plain" id="fbClose">' + icon('close', 20) + '</button></div>' +
-      '<div class="sheet-body">' +
-      '<div class="wheel-hint" style="padding:0 4px 12px;line-height:1.9">' +
-      '这是一个完全离线的本地应用，没有服务器接收反馈。<br>' +
-      '你可以把建议写成一段话，通过系统分享发给开发者。' +
-      '</div>' +
-      '<textarea class="textarea" id="fbText" placeholder="我想说…（比如希望增加什么功能）" maxlength="300"></textarea>' +
-      '<button class="btn btn-primary btn-block" id="fbShare" style="margin-top:14px">' +
-      icon('share', 18) + '分享反馈内容</button>' +
-      '</div>',
-      function (sheet) {
-        $('#fbClose', sheet).onclick = UI.closeSheet;
-        $('#fbShare', sheet).onclick = function () {
-          var t = $('#fbText', sheet).value.trim();
-          if (!t) { UI.toast('先写点什么吧'); return; }
-          Native2.shareText('【溯流光 App 反馈】' + t);
-          UI.closeSheet();
-        };
-      }
-    );
+    var body = '## 反馈内容\n\n请描述遇到的问题或希望增加的功能。\n\n' +
+      '## 设备与版本\n\n- App 版本：' + versionText() + '\n- 设备型号：\n- Android 版本：\n\n' +
+      '## 复现步骤（如适用）\n\n1. \n2. \n3. \n';
+    Native2.openUrl('https://github.com/ToEnd1/Lumitrace/issues/new?title=' +
+      encodeURIComponent('[溯流光反馈] ') + '&body=' + encodeURIComponent(body));
   }
 
   /* ---------- 小组件设置 ---------- */
@@ -622,8 +605,9 @@
       '<div class="cap" style="margin-top:16px">' + icon('heart', 14) + '呼吸感</div>' +
       '<div class="remind-days">' + breaths + '</div>' +
       '<div class="wheel-hint" id="wgHint"></div>' +
-      '<div class="wheel-hint" style="margin-top:10px">添加方法：长按桌面空白处 → 小组件 → 找到「溯流光」→ 拖到桌面。' +
-      '数字下方的秒表是系统级刷新，不额外耗电。</div>' +
+      '<button class="btn btn-pri w100" id="wgPin" style="margin-top:16px">' + icon('plus', 16) + '添加所选样式到桌面</button>' +
+      '<div class="wheel-hint" style="margin-top:10px">也可以在日子的详情页点「⋯」直接添加当前日子。' +
+      '若系统桌面不支持，可长按桌面空白处 → 小组件 → 找到「溯流光」。秒表由系统刷新，不额外耗电。</div>' +
       '</div>',
       function (sheet) {
         $('#wgClose', sheet).onclick = UI.closeSheet;
@@ -633,6 +617,9 @@
           $('#wgHint', sheet).textContent = txt;
         }
         hint();
+        $('#wgPin', sheet).onclick = function () {
+          if (Native2.pinWidget(Store.settings().widget.style, '')) UI.closeSheet();
+        };
         Array.prototype.forEach.call(sheet.querySelectorAll('[data-style]'), function (b) {
           b.onclick = function () {
             Store.setSetting('widget.style', b.getAttribute('data-style'));

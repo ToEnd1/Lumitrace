@@ -47,11 +47,18 @@ public class WidgetConfigure extends Activity {
 
         SharedPreferences sp = getSharedPreferences(Widgets.PREFS, Context.MODE_PRIVATE);
         current = sp.getString("bind_" + widgetId, "");
+        long pinAt = sp.getLong("pending_pin_at", 0L);
+        String pending = sp.getString("pending_pin_eid", "");
+        if (current.length() == 0 && pending.length() > 0
+                && Math.abs(System.currentTimeMillis() - pinAt) < 120000L) {
+            current = pending;
+        }
+        sp.edit().remove("pending_pin_eid").remove("pending_pin_at").apply();
         load();
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.parseColor("#FDF6F0"));
+        root.setBackgroundColor(Color.parseColor("#FAF7F2"));
         root.setPadding(dp(18), dp(22), dp(18), dp(12));
 
         TextView title = new TextView(this);

@@ -1,8 +1,8 @@
 {
-  "versionCode": 18,
-  "versionName": "1.17",
+  "versionCode": 19,
+  "versionName": "1.18",
   "minCode": 0,
-  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/afterglow-v1.17.apk",
+  "url": "https://37rnn4ljbto3gh8kkjv.traesite.cn/afterglow-v1.18.apk",
   "size": 776959,
-  "notes": "· 小组件 2.0：4×2 同时显示 4 个日子，逐行直达详情\n· 设置页用真实日子预览，新增暗夜液态玻璃\n· 跨天、重启、改时区后自动刷新，重复日子也会按当天重算\n· 修复通知权限状态、安装授权循环跳转与下载失效重试"
+  "notes": "· 全新「溯流光」视觉：暖纸、雾蓝与霞粉，深色模式同步重做\n· 动效改为柔和流光过渡，去掉生硬回弹与小弹跳\n· 日子详情「⋯」和组件设置可直接把小组件添加到桌面\n· 首页新增时间胶囊入口，有胶囊到期显示数量\n· 修复精确时间秒数重影、桌面秒表基准与到点显示\n· 意见反馈改为直达 GitHub Issues，自动带上版本信息"
 }

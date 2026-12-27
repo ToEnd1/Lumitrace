@@ -25,8 +25,10 @@
     html.setAttribute('data-size', st.fontSize || 'md');
     html.classList.toggle('anim-off', !st.anim);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#241F26' : '#FDF6F0');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#181A1E' : '#FAF7F2');
     Native2.applyBars();
+    var homeInner = $('#homeInner');
+    if (w.Skin && homeInner && homeInner.childNodes.length) w.Skin.applyHome();
   }
 
   function renderTab(name) {

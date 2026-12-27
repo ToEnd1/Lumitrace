@@ -169,7 +169,9 @@
       var holder = root.querySelector('#cpClock');
       if (holder) {
         holder.innerHTML = w.Clock.markup();
-        clockCtl = w.Clock.run(holder, openTime(cp));
+        clockCtl = w.Clock.run(holder, openTime(cp), function () {
+          paintView(root, cp, false);
+        });
       }
     }
 

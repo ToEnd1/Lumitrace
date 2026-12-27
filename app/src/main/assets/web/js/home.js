@@ -60,7 +60,7 @@
     var precise = Store.settings().preciseHome;
     var lunarText = lunar.festival ? (lunar.festival + ' · ' + lunar.text) : lunar.text;
 
-    var main = precise && !inf.isPast
+    var main = precise && !inf.isPast && !inf.isToday
       ? '<div class="focus-precise" id="focusPrecise">' + preciseMarkup(inf.target) + '</div>'
       : (inf.isToday
         ? '<div class="focus-days"><span class="focus-today">今天</span></div>'
@@ -146,7 +146,7 @@
     }
     return '<div class="cp-entry" id="cpEntry">' +
       '<span class="ce-ico">' + esc(cp.emoji) + '</span>' +
-      '<div class="grow"><div class="ce-t">' + esc(cp.title) + '</div>' +
+      '<div class="grow"><div class="ce-t">时间胶囊 · ' + esc(cp.title) + '</div>' +
       '<div class="ce-d">还有 ' + Box.daysLeft(cp) + ' 天解封 · 致 ' + esc(cp.to) + '</div></div>' +
       '<span class="ce-arrow">' + icon('right', 16) + '</span></div>';
   }
@@ -228,6 +228,7 @@
     var t = new Date();
     var lunar = Calc.lunarOf(t);
     var name = Store.settings().profile.name || '小可爱';
+    var capsuleDue = w.Capsule ? w.Capsule.dueCount() : 0;
 
     wrap.innerHTML =
       '<div class="page-head">' +
@@ -237,6 +238,8 @@
       (w.Skin ? w.Skin.chipHTML() : '') + '</div>' +
       '</div>' +
       '<div class="head-actions">' +
+      '<button class="capsule-nav" id="homeCapsule" aria-label="打开时间胶囊">' + icon('mail', 16) + '<span>胶囊</span>' +
+      (capsuleDue ? '<b>' + capsuleDue + '</b>' : '') + '</button>' +
       '<button class="icon-btn plain" id="homeSearch" aria-label="搜索">' + icon('search', 20) + '</button>' +
       '</div>' +
       '</div>' +
@@ -264,8 +267,8 @@
     var ev = Store.get(card.getAttribute('data-id'));
     if (!ev) return;
     var inf = Calc.info(ev);
-    if (inf.isPast) return;
-    tickTimer = w.Clock.run(box, inf.target);
+    if (inf.isPast || inf.isToday) return;
+    tickTimer = w.Clock.run(box, inf.target, function () { render(); });
   }
 
   function setVisible(v) {
@@ -362,6 +365,8 @@
     });
     var cpEntry = $('#cpEntry');
     if (cpEntry) cpEntry.onclick = function () { w.Capsule.openList(); };
+    var cpNav = $('#homeCapsule');
+    if (cpNav) cpNav.onclick = function () { w.Capsule.openList(); };
     var sb = $('#homeSearch');
     if (sb) sb.onclick = function () { if (w.Search) w.Search.open(); };
     var chip = $('#skinChip');
