@@ -225,6 +225,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('秒表只在显示状态变化时写 style', /hiddenUnit\[u\.k\] !== hide/.test(coreJs));
   check('抽屉打开前先强制一次布局', /void mask\.offsetHeight/.test(coreJs));
 
+  console.log('== 稳定性 / 帧率 ==');
+  const animCss = require('fs').readFileSync('css/animations.css', 'utf8');
+  const compCss = require('fs').readFileSync('css/components.css', 'utf8');
+  const appJs = require('fs').readFileSync('js/app.js', 'utf8');
+  const activity = require('fs').readFileSync('../../java/com/moe/countdown/MainActivity.java', 'utf8');
+  check('秒表不再用 rAF 逐帧驱动', !/requestAnimationFrame\(frame\)/.test(coreJs));
+  check('秒表进度条改成 CSS 动画', /\.clk \.clk-fill \{ animation: clkFill/.test(animCss));
+  check('主卡片底色不再逐帧重绘', !/cardFlow/.test(animCss));
+  check('悬浮按钮光晕只走合成层',
+    /\.fab::before/.test(animCss) && !/@keyframes fabGlow[\s\S]{0,160}box-shadow/.test(animCss));
+  check('今天的格子光环只动透明度',
+    /\.cal-cell\.today:not\(\.sel\)::after/.test(animCss) && /todayBreath[\s\S]{0,140}opacity/.test(animCss));
+  check('底部毛玻璃降到轻量档', /backdrop-filter: blur\(12px\)/.test(compCss) && !/blur\(22px\)/.test(compCss));
+  check('滚动时关掉底部毛玻璃', /html\.is-scrolling \.tabbar \{[\s\S]{0,140}backdrop-filter: none/.test(animCss));
+  check('退到后台暂停装饰动画', /visibilitychange/.test(appJs) && /html\.app-hidden/.test(animCss));
+  check('单页渲染失败不拖垮整个应用', /function renderTab\(name\) \{[\s\S]{0,140}try \{/.test(appJs));
+  check('渲染进程崩溃后可重建 WebView',
+    /onRenderProcessGone/.test(activity) && /recreateWeb\(\)/.test(activity));
+  check('退到后台暂停 WebView', /web\.onPause\(\)/.test(activity) && /web\.onResume\(\)/.test(activity));
+
   w.Store.update(ev0.id, { card: { tag: false, lunar: false, blessing: false, meta: false, radius: 12, opacity: 0.8 } });
   w.Home.render();
   await sleep(200);

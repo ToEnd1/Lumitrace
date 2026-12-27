@@ -32,12 +32,19 @@
   }
 
   function renderTab(name) {
-    if (name === 'home') w.Home.render();
-    else if (name === 'category') w.Category.render();
-    else if (name === 'calendar') w.CalendarView.render();
-    else if (name === 'me') w.Me.render();
-    dirty[name] = false;
-    if (name === 'home') flashCard();
+    // 单个页面画挂了不该拖垮整个应用：把异常留住、给个提示，下次切回来重试
+    try {
+      if (name === 'home') w.Home.render();
+      else if (name === 'category') w.Category.render();
+      else if (name === 'calendar') w.CalendarView.render();
+      else if (name === 'me') w.Me.render();
+      dirty[name] = false;
+      if (name === 'home') flashCard();
+    } catch (e) {
+      dirty[name] = true;
+      reportCrash('render:' + name + ' ' + (e && e.message ? e.message : e));
+      UI.toast('这个页面没画完整，切回来会再试一次');
+    }
   }
 
   /** 首页重绘后，主卡片内部亮一下，像被光拂过 */
@@ -478,7 +485,7 @@
     var scrollY = 0, pending = false, idleTimer = 0;
     document.addEventListener('scroll', function (e) {
       var t = e.target;
-      if (!t || !t.classList || !t.classList.contains('page')) return;
+      if (!t || !t.classList || !t.classList.contains('page') && !t.classList.contains('screen')) return;
       if (animOn) {
         document.documentElement.classList.add('is-scrolling');
         clearTimeout(idleTimer);
@@ -486,7 +493,7 @@
           document.documentElement.classList.remove('is-scrolling');
         }, 260);
       }
-      if (!auraEl || reduce || !animOn) return;
+      if (!auraEl || reduce || !animOn || !t.classList.contains('page')) return;
       scrollY = t.scrollTop;
       if (pending) return;
       pending = true;
@@ -495,6 +502,13 @@
         pending = false;
       });
     }, true);
+
+    // 退到后台（切走 / 锁屏）时暂停常驻动画，回来自然接上：省电，也不让后台空转抢帧
+    document.addEventListener('visibilitychange', function () {
+      var hidden = !!document.hidden;
+      document.documentElement.classList.toggle('app-hidden', hidden);
+      if (hidden) document.documentElement.classList.remove('is-scrolling');
+    });
 
     if (Store.settings().lock.enabled) showLock();
     else firstRunTips();

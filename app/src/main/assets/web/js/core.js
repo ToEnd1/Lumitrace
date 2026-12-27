@@ -259,7 +259,9 @@
     return h + '<i class="clk-bar"><i class="clk-fill"></i></i></span>';
   }
 
-  /* 60fps 驱动：进度条匀速扫过；秒数用双层交叉滑动，避免硬跳 */
+  /* 整秒对齐驱动：进度条交给 CSS 动画匀速扫过，JS 每秒只改一次文本。
+     以前这里用 requestAnimationFrame 逐帧写进度条，页面开着就一直占满主线程，
+     现在没有任何「每帧都跑」的循环，滚动的帧率就稳了。 */
   function clockRun(el, target, onPast) {
     var t = target instanceof Date ? target.getTime() : new Date(target).getTime();
     var C = w.Calc;
@@ -271,7 +273,7 @@
     var prevB = el.querySelector('.clk-prev');
     var curB = el.querySelector('.clk-cur');
     var fill = el.querySelector('.clk-fill');
-    var lastSec = -1, lastSText = null, raf = 0, timer = 0, stopped = false;
+    var lastSText = null, timer = 0, stopped = false;
     var hiddenUnit = {};
     var pastNotified = t < Date.now();
 
@@ -317,41 +319,27 @@
       }
     }
 
-    function frame() {
+    /* 对齐到下一个整秒再刷新：既不累积漂移，也不会一秒里画好几次 */
+    function nextDelay() { return 1000 - (Date.now() % 1000) + 8; }
+
+    function tick() {
       if (stopped) return;
       if (!document.body.contains(el)) { stopped = true; return; }
-      if (document.hidden) { raf = requestAnimationFrame(frame); return; }
-      var now = new Date();
-      var prog = 1 - (Math.abs(t - now.getTime()) % 1000) / 1000;
-      if (fill) fill.style.transform = 'scaleX(' + prog.toFixed(3) + ')';
-      var sec = Math.floor(Math.abs(t - now.getTime()) / 1000);
-      if (sec !== lastSec) { lastSec = sec; paint(now); }
-      if (!stopped) raf = requestAnimationFrame(frame);
+      // 退到后台时不画（Android WebView 会把定时器降到很低的频率），回到前台自然接上
+      if (!document.hidden) paint(new Date());
+      timer = setTimeout(tick, nextDelay());
     }
 
-    if (anim) {
-      raf = requestAnimationFrame(frame);
-    } else {
-      paint(new Date());
-      if (fill) fill.style.transform = 'scaleX(1)';
-      timer = setInterval(function () {
-        if (stopped) return;
-        if (!document.body.contains(el)) {
-          stopped = true;
-          clearInterval(timer);
-          timer = 0;
-          return;
-        }
-        paint(new Date());
-      }, 1000);
-    }
+    paint(new Date());
+    // 关掉动效时进度条不跑动画，直接给满格
+    if (!anim && fill) fill.style.transform = 'scaleX(1)';
+    timer = setTimeout(tick, nextDelay());
 
     return {
       stop: function () {
         stopped = true;
-        if (raf) cancelAnimationFrame(raf);
-        if (timer) clearInterval(timer);
-        raf = 0; timer = 0;
+        if (timer) clearTimeout(timer);
+        timer = 0;
       }
     };
   }

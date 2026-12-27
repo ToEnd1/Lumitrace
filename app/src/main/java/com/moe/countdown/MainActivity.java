@@ -30,6 +30,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -52,6 +53,8 @@ import java.util.Map;
 public class MainActivity extends Activity {
 
     private WebView web;
+    private FrameLayout root;
+    private FrameLayout frame;
     private static final String UPDATE_URL = "https://37rnn4ljbto3gh8kkjv.traesite.cn/version.json";
     private ValueCallback<Uri[]> fileCallback;
     private boolean pageReady = false;
@@ -67,14 +70,25 @@ public class MainActivity extends Activity {
         Reminders.ensureChannel(this);
         Reminders.ensurePeriodic(this);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#FAF7F2"));
+        setContentView(root);
+
+        createWeb();
+        handleIntent(getIntent());
+    }
+
+    /** 建（或重建）界面用的 WebView：首次启动和渲染进程被系统回收后都走这里 */
+    private void createWeb() {
+        frame = new FrameLayout(this);
+        frame.setBackgroundColor(Color.parseColor("#FAF7F2"));
         web = new WebView(this);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         web.setLayoutParams(lp);
-        root.addView(web);
-        setContentView(root);
+        frame.addView(web, lp);
+        root.addView(frame, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -115,6 +129,27 @@ public class MainActivity extends Activity {
                 }
                 return false;
             }
+
+            /** 渲染进程被系统回收（多半是内存吃紧）：换一个 WebView 重新加载，别让 App 一起退出 */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                boolean crashed = detail != null && detail.didCrash();
+                pageReady = false;
+                try {
+                    if (view != null && frame != null) frame.removeAllViews();
+                    if (view != null) {
+                        view.removeJavascriptInterface("Native");
+                        view.destroy();
+                    }
+                } catch (Throwable ignored) { }
+                // 数据都在 localStorage / IndexedDB 里，重新加载即可恢复
+                recreateWeb();
+                if (crashed) {
+                    Toast.makeText(MainActivity.this, "界面刚才出了点状况，已经重新载入",
+                            Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -144,7 +179,14 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl("file:///android_asset/web/index.html");
-        handleIntent(getIntent());
+    }
+
+    /** 换一个新的 WebView 接到界面上，并重新加载页面 */
+    private void recreateWeb() {
+        if (frame != null) root.removeView(frame);
+        frame = null;
+        web = null;
+        createWeb();
     }
 
     @Override
@@ -217,6 +259,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // 回到前台恢复 WebView 的渲染与脚本，和页面里的 app-hidden 暂停配套
+        if (web != null) {
+            try { web.onResume(); } catch (Throwable ignored) { }
+        }
         // 从「安装未知应用」等设置页回来时，让前端知道可以继续了
         if (pageReady) {
             web.postDelayed(new Runnable() {
@@ -226,6 +272,15 @@ public class MainActivity extends Activity {
                 }
             }, 260);
         }
+    }
+
+    @Override
+    protected void onPause() {
+        // 退到后台就停掉 WebView 的渲染和定时器，别在后台偷偷跑动画耗电
+        if (web != null) {
+            try { web.onPause(); } catch (Throwable ignored) { }
+        }
+        super.onPause();
     }
 
     @Override

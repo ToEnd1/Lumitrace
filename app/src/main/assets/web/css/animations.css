@@ -45,6 +45,14 @@
   50%, 100% { opacity: 0; }
 }
 
+/* 秒表进度条：交给 CSS 自己匀速走一秒（纯 transform，只走合成层），
+   不再让 JS 用 requestAnimationFrame 逐帧写 transform。 */
+.clk .clk-fill { animation: clkFill 1s linear infinite; }
+@keyframes clkFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 /* 数字跳动时的小弹跳 */
 .num-bounce { animation: numPop 0.46s var(--ease-flow); }
 .heartbeat { animation: heartBeat 1.8s ease-in-out infinite; }
@@ -231,13 +239,22 @@ html[data-theme="dark"] .aura { opacity: 0.38; }
   to { background-position: 220% 50%; }
 }
 
-/* 悬浮按钮：很慢的光晕呼吸，让它看起来在轻轻发光 */
-.fab {
+/* 悬浮按钮：很慢的光晕呼吸，让它看起来在轻轻发光。
+   光晕放在伪元素上只改透明度与缩放，走合成层；不再逐帧重绘 box-shadow。 */
+.fab::before {
+  content: "";
+  position: absolute;
+  inset: -11px;
+  border-radius: 30px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(210, 132, 113, 0.34), rgba(210, 132, 113, 0) 78%);
+  opacity: 0.5;
   animation: fabGlow 5.6s ease-in-out infinite;
+  will-change: opacity, transform;
 }
 @keyframes fabGlow {
-  0%, 100% { box-shadow: 0 14px 30px rgba(210, 132, 113, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.58); }
-  50% { box-shadow: 0 17px 38px rgba(111, 167, 184, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.72); }
+  0%, 100% { opacity: 0.4; transform: scale(0.94); }
+  50% { opacity: 0.95; transform: scale(1.06); }
 }
 
 /* 列表行：按下时一点光边扩散 */
@@ -272,23 +289,24 @@ html[data-theme="dark"] .aura { opacity: 0.38; }
   100% { opacity: 0; }
 }
 
-/* 首页主卡片：底色渐变本身也在极慢地流动 */
-.focus-card {
-  background-size: 190% 190%;
-  animation: cardFlow 26s ease-in-out infinite;
-}
-@keyframes cardFlow {
-  0%, 100% { background-position: 14% 28%; }
-  50% { background-position: 86% 72%; }
-}
+/* 首页主卡片：以前底色渐变靠 background-position 无限流动，每一帧都要重绘整张卡片。
+   现在渐变是静态的，慢速流光交给上面那道掠光（只改 transform / opacity）。 */
 
-/* 日历里「今天」那一格：呼吸的光环 */
-.cal-cell.today:not(.sel) {
+/* 日历里「今天」那一格：呼吸的光环。
+   光环画在伪元素上，只动 opacity，比逐帧重绘 box-shadow 便宜得多。 */
+.cal-cell.today:not(.sel)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 11px 2px rgba(168, 216, 234, 0.42);
+  opacity: 0.5;
   animation: todayBreath 4.2s ease-in-out infinite;
 }
 @keyframes todayBreath {
-  0%, 100% { box-shadow: inset 0 0 0 1.5px rgba(168, 216, 234, 0.9); }
-  50% { box-shadow: inset 0 0 0 1.5px rgba(168, 216, 234, 1), 0 0 11px 2px rgba(168, 216, 234, 0.42); }
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }
 
 /* 手指按下的地方散开一圈光 */
@@ -311,11 +329,37 @@ html[data-theme="dark"] .aura { opacity: 0.38; }
   to { transform: scale(6); opacity: 0; }
 }
 
-/* 快速滚动时先歇一歇，停下来再继续流光 */
+/* 快速滚动时先歇一歇，停下来再继续流光。
+   白名单里都是「常驻无限动画」，滚动时暂停就少一批每帧都要提交的合成任务。 */
 html.is-scrolling .aura i,
-html.is-scrolling .focus-card,
-html.is-scrolling .fab,
-html.is-scrolling .cal-cell.today {
+html.is-scrolling .aura .beam,
+html.is-scrolling .bg-deco .cloud,
+html.is-scrolling .bg-deco .star-dot,
+html.is-scrolling .focus-card::after,
+html.is-scrolling .fab::before,
+html.is-scrolling .tab.active::after,
+html.is-scrolling .cal-cell.today::after {
+  animation-play-state: paused;
+}
+
+/* 滚动时不渲染底部毛玻璃：模糊要跟着滚动内容重新采样，是最容易掉帧的一处 */
+html.is-scrolling .tabbar {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 退到后台（切走 / 锁屏）时停掉所有装饰动画，省电也省下无谓的合成 */
+html.app-hidden .aura i,
+html.app-hidden .aura .beam,
+html.app-hidden .bg-deco .cloud,
+html.app-hidden .bg-deco .star-dot,
+html.app-hidden .focus-card::after,
+html.app-hidden .fab::before,
+html.app-hidden .tab.active::after,
+html.app-hidden .cal-cell.today::after,
+html.app-hidden .caret,
+html.app-hidden .heartbeat,
+html.app-hidden .clk-fill {
   animation-play-state: paused;
 }
 
@@ -323,13 +367,13 @@ html.is-scrolling .cal-cell.today {
 html.anim-off .aura,
 html.anim-off .focus-card::after { display: none; }
 html.anim-off .year-bar .yb-track i { animation: none; }
-html.anim-off .fab { animation: none; }
+html.anim-off .fab::before { display: none; }
 html.anim-off .tab.active::after { animation: none; background: var(--peach); box-shadow: none; }
-html.anim-off .focus-card,
-html.anim-off .cal-cell.today { animation: none; }
+html.anim-off .cal-cell.today::after { display: none; }
+html.anim-off .clk-fill { animation: none; }
 html.anim-off .tap-glow { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .aura, .focus-card::after, .tap-glow { display: none !important; }
-  .fab, .tab.active::after, .focus-card, .cal-cell.today, .year-bar .yb-track i { animation: none !important; }
+  .fab::before, .tab.active::after, .cal-cell.today::after, .year-bar .yb-track i { animation: none !important; }
 }
