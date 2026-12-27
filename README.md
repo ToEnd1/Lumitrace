@@ -6,7 +6,7 @@
 
 - 倒数 / 倒数累计两种模式，支持每年、每月、每周、每 N 天重复
 - 农历转换、节日与节气库（离线）
-- 桌面小组件 7 种样式（含液态玻璃，高光随时间流动）、每日 0 点自动刷新
+- 桌面小组件 8 种样式（含液态玻璃，高光随时间流动）、每日 0 点自动刷新
 - 本地通知提醒（可提前 N 天），时区变化后仍按当地时间触发
 - 时间胶囊、年度回顾长图、日期计算器、搜索筛选与高亮
 - 数据只存本机：分片存储 + 写入节流，封面图放 IndexedDB
@@ -27,15 +27,21 @@
 app/src/main/
   AndroidManifest.xml
   java/com/moe/countdown/     原生部分（WebView 壳、通知、小组件、更新下载）
-  assets/web/                 界面（index.html + js/ + css/）
+  assets/web/                 界面（index.html + js/ + css/），也是网页版的源文件
   res/                        图标与小组件资源
 scripts/
   build_apk.sh                手工打包：aapt2 → javac → d8 → zipalign → apksigner
-  test.sh                     回归测试（jsdom 跑界面与数据层）
+  test.sh                     回归测试（结构检查 + jsdom 界面/数据 + Java 日期计算）
   tests/                      测试用例
+  make_icons.py               生成启动图标与通知图标
 site-apk/                     下载页与 version.json（更新清单）
 version.properties            版本号唯一来源
+AGENTS.md                     交接说明：架构、约定、常见改动、已知坑
 ```
+
+## 接手 / 交接
+
+第一次接触这个仓库（人或 AI）请先看 [AGENTS.md](AGENTS.md)：里面有模块职责表、数据流、小组件链路、改动菜谱和已知坑。`README.md` 只讲功能，不讲代码。
 
 ## 打包
 
@@ -44,7 +50,7 @@ version.properties            版本号唯一来源
 ```bash
 export JAVA_HOME=/path/to/jdk17
 export KS_PASS=你的签名密码          # 或用 keystore/pass.txt（不入库）
-bash scripts/build_apk.sh            # 产物：dist/countdown-v<版本>.apk
+bash scripts/build_apk.sh            # 产物：dist/afterglow-v<版本>.apk
 ```
 
 版本号只改 `version.properties`，脚本会写进 AndroidManifest 与 `BuildInfo.java`。
@@ -52,8 +58,9 @@ bash scripts/build_apk.sh            # 产物：dist/countdown-v<版本>.apk
 ## 测试
 
 ```bash
-bash scripts/test.sh          # 全部用例
-bash scripts/test.sh smoke.js # 单个用例
+bash scripts/test.sh              # 全部用例
+bash scripts/test.sh structure.js # 只跑结构检查
+bash scripts/test.sh smoke.js     # 只跑某个用例
 ```
 
 ## 相关链接
