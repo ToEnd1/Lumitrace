@@ -417,22 +417,37 @@
     return ev;
   }
 
+  /* 封面图换掉 / 日子删掉后，把没人用的图片从 IndexedDB 里清掉，
+     否则它们会在每次启动时被读进内存，越攒越多 */
+  function dropCover(key) {
+    if (!key || !w.ImgDB || !w.ImgDB.isKey(key)) return;
+    var stillUsed = state.events.some(function (e) { return e.cover && e.cover.value === key; });
+    var av = state.settings && state.settings.profile && state.settings.profile.avatar;
+    if (stillUsed || av === key) return;
+    w.ImgDB.del(key);
+  }
+
   function update(id, patch) {
     var ev = get(id);
     if (!ev) return null;
+    var beforeCover = ev.cover && ev.cover.value;
     for (var k in patch) {
       if (Object.prototype.hasOwnProperty.call(patch, k)) ev[k] = patch[k];
     }
     var fixed = normalize(ev);
     for (var j in fixed) if (Object.prototype.hasOwnProperty.call(fixed, j)) ev[j] = fixed[j];
+    var afterCover = ev.cover && ev.cover.value;
+    if (beforeCover !== afterCover) dropCover(beforeCover);
     markEv(id);
     emit();
     return ev;
   }
 
   function remove(id) {
+    var gone = get(id);
     state.events = state.events.filter(function (e) { return e.id !== id; });
     markEv(id);       // 已不存在 → flush 时删除对应的 key
+    if (gone) dropCover(gone.cover && gone.cover.value);
     markMeta();
     emit();
   }

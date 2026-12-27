@@ -145,7 +145,16 @@
     void mask.offsetHeight;
     mask.classList.add('show');
     sheetOpenCb = onMount || null;
-    if (sheetOpenCb) setTimeout(function () { sheetOpenCb($('#sheet')); }, 60);
+    if (sheetOpenCb) setTimeout(function () {
+      try { sheetOpenCb($('#sheet')); } catch (e) {
+        try {
+          localStorage.setItem('moe_last_error', JSON.stringify({
+            at: Date.now(), msg: 'sheet:' + (e && e.message ? e.message : e)
+          }));
+        } catch (e2) { }
+        toast('这个面板没加载完整，关掉重试一次');
+      }
+    }, 60);
   }
   function closeSheet() {
     $('#sheetMask').classList.remove('show');
@@ -162,7 +171,17 @@
     requestAnimationFrame(function () {
       requestAnimationFrame(function () { s.classList.add('show'); });
     });
-    if (onMount) setTimeout(function () { onMount(s); }, 30);
+    // 挂载逻辑出错时不要把用户困在一个半死的页面里：提示一下，页面仍可返回
+    if (onMount) setTimeout(function () {
+      try { onMount(s); } catch (e) {
+        try {
+          localStorage.setItem('moe_last_error', JSON.stringify({
+            at: Date.now(), msg: 'mount:' + (e && e.message ? e.message : e)
+          }));
+        } catch (e2) { }
+        toast('这个页面打开得不完整，返回再试一次');
+      }
+    }, 30);
     syncTabbar();
     return s;
   }

@@ -357,9 +357,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(70, 60, 66, 0.34);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  background: rgba(70, 60, 66, 0.4);
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.32s var(--ease-soft), visibility 0.32s;
@@ -426,9 +424,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(70, 60, 66, 0.4);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
+  background: rgba(70, 60, 66, 0.44);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -484,10 +480,26 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   transition: opacity 0.26s var(--ease-soft), transform 0.36s var(--ease-flow);
   max-width: 80vw;
   text-align: center;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 启动失败兜底（app.js · bootFailed）：宁可给一条出路，也不要停在白屏 */
+.boot-fail {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink-2);
+  text-align: center;
+}
+.boot-fail .bf-emo { font-size: 2.4rem; }
+.boot-fail .bf-tip { font-size: 0.88rem; }
 
 /* --- 空状态 --- */
 .empty {

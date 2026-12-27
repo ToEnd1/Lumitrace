@@ -91,6 +91,8 @@
 .page.active .stagger > *:nth-child(6) { animation-delay: 0.17s; }
 .page.active .stagger > *:nth-child(7) { animation-delay: 0.2s; }
 .page.active .stagger > *:nth-child(8) { animation-delay: 0.23s; }
+/* 第 9 项之后直接出现：长列表一次性播几十个入场动画，低端机上就是掉帧 */
+.page.active .stagger > *:nth-child(n+9) { animation: none; }
 
 /* 日子像浮出水面的光点，最多错开前六行，避免长列表等待 */
 .page.active .group-body > .swipe-wrap {
@@ -101,6 +103,8 @@
 .page.active .group-body > .swipe-wrap:nth-child(4) { animation-delay: 0.105s; }
 .page.active .group-body > .swipe-wrap:nth-child(5) { animation-delay: 0.14s; }
 .page.active .group-body > .swipe-wrap:nth-child(n+6) { animation-delay: 0.175s; }
+/* 第八行以后不再做入场，滚到那儿本来就是静态显示 */
+.page.active .group-body > .swipe-wrap:nth-child(n+8) { animation: none; }
 
 /* 关闭动效 */
 html.anim-off *,
@@ -342,8 +346,10 @@ html.is-scrolling .cal-cell.today::after {
   animation-play-state: paused;
 }
 
-/* 滚动时不渲染底部毛玻璃：模糊要跟着滚动内容重新采样，是最容易掉帧的一处 */
-html.is-scrolling .tabbar {
+/* 滚动时不渲染毛玻璃：模糊要跟着滚动内容重新采样，是最容易掉帧的一处。
+   底部导航和二级页的吸顶标题条都要跟着关。 */
+html.is-scrolling .tabbar,
+html.is-scrolling .screen-head {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }

@@ -267,6 +267,8 @@
       function (sheet) {
         $('#ydClose', sheet).onclick = function () { stopYearTimer(); UI.closeSheet(); };
         var paint = function () {
+          // 点遮罩关掉抽屉时不会走关闭按钮，这里兜一下，别让每秒刷新一直跑
+          if (!UI.isSheetOpen()) { stopYearTimer(); return; }
           var node = document.getElementById('ydPct');
           if (!node) { stopYearTimer(); return; }
           var s = yearStats();

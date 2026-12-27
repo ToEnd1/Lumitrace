@@ -72,12 +72,12 @@
 
   <div class="card">
     <div class="meta">
-      <span class="tag ver" id="ver">v1.21</span>
-      <span class="tag pink" id="size">823 KB</span>
+      <span class="tag ver" id="ver">v1.22</span>
+      <span class="tag pink" id="size">827 KB</span>
       <span class="tag">Android 7.0+</span>
       <span class="tag">完全离线</span>
     </div>
-    <a class="btn" href="afterglow-v1.21.apk" download>↓ 下载 APK</a>
+    <a class="btn" href="afterglow-v1.22.apk" download>↓ 下载 APK</a>
     <div style="text-align:center;font-size:.72rem;color:var(--ink3);margin-top:10px">
       安装时如提示「未知来源」，选择允许即可
     </div>
@@ -86,13 +86,13 @@
   <div class="card">
     <h2>这个版本</h2>
     <ul id="notes">
-      <li>秒表不再逐帧跑脚本，进度条改为纯 CSS 动画，滑动更跟手</li>
-      <li>首页主卡片、悬浮按钮、日历「今天」的光效改为只动透明度与位移，不再逐帧重绘</li>
-      <li>底部导航毛玻璃降到轻量档，滑动时整段关闭</li>
-      <li>滑动中自动暂停装饰动画，停下 0.3 秒再继续，长列表更稳</li>
-      <li>退到后台 / 锁屏时暂停界面动画与网页内核，回来自动接上，省电也少发热</li>
-      <li>单个页面渲染出错不再白屏，会保留数据并提示重试</li>
-      <li>网页内核被系统回收后自动重建界面，不再整个应用退出</li>
+      <li>长列表不再整批播入场动画，只有前几行动，滑到后面更稳</li>
+      <li>锁屏、抽屉、模态的整屏毛玻璃换成实色底，省掉一层全屏模糊</li>
+      <li>吸顶标题条改用轻量模糊，滑动时整段关闭</li>
+      <li>封面图只把用得到的读进内存，换图或删日子时清掉旧图，久用不再越来越吃内存</li>
+      <li>页面加载不全、启动出错都不会再停在白屏，会提示并可重新加载</li>
+      <li>年进度面板关掉后不再每秒刷新</li>
+      <li>上一版：秒表不再逐帧跑脚本、光效改为只动透明度与位移、网页内核崩溃自动重建</li>
     </ul>
   </div>
 

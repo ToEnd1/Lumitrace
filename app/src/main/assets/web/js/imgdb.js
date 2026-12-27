@@ -110,20 +110,43 @@
     return n;
   }
 
-  /* 启动时把所有图片读进内存，保证重启后封面正常显示 */
-  function preload(cb) {
+  /* 启动时把图片读进内存，保证重启后封面正常显示。
+     传入 wanted（当前数据里用到的 key 列表）时只读这些，
+     换过封面 / 删过日子的旧图不再占内存 —— 这类孤儿图会越攒越多，是 OOM 的主要来源。
+     不传则保持旧行为：全部读入。 */
+  function preload(wanted, cb) {
+    if (typeof wanted === 'function') { cb = wanted; wanted = null; }
+    var keep = null;
+    if (wanted && wanted.length) {
+      keep = [];
+      for (var i = 0; i < wanted.length; i++) {
+        if (isKey(wanted[i])) keep.push(wanted[i]);
+      }
+    }
     open(function (d) {
       if (!d) { if (cb) cb(0); return; }
       try {
         var tx = d.transaction(STORE, 'readonly');
         var st = tx.objectStore(STORE);
+        if (keep) {
+          var loaded = 0;
+          keep.forEach(function (k) {
+            var r = st.get(k);
+            r.onsuccess = function () {
+              if (r.result) { cache[k] = r.result; loaded++; }
+            };
+          });
+          tx.oncomplete = function () { if (cb) cb(loaded); };
+          tx.onerror = function () { if (cb) cb(loaded); };
+          return;
+        }
         var rk = st.getAllKeys();
         var rv = st.getAll();
         tx.oncomplete = function () {
           var ks = rk.result || [];
           var vs = rv.result || [];
-          for (var i = 0; i < ks.length; i++) {
-            if (vs[i]) cache[ks[i]] = vs[i];
+          for (var j = 0; j < ks.length; j++) {
+            if (vs[j]) cache[ks[j]] = vs[j];
           }
           if (cb) cb(ks.length);
         };

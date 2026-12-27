@@ -54,8 +54,11 @@
     if (w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var card = document.querySelector('#page-home .focus-card');
     if (!card) return;
-    card.classList.remove('flash');
-    void card.offsetWidth;
+    // 只有同一张卡片连续两次闪光时才需要强制重排，刚重绘过的卡片是新的，直接加类就行
+    if (card.classList.contains('flash')) {
+      card.classList.remove('flash');
+      void card.offsetWidth;
+    }
     card.classList.add('flash');
   }
 
@@ -410,7 +413,14 @@
 
     // 封面图存在 IndexedDB 里，异步读完后补一次渲染
     if (w.ImgDB) {
-      w.ImgDB.preload(function () {
+      // 只读「现在还用着」的封面：换过图 / 删过日子的旧图不再进内存
+      var wanted = [];
+      Store.events().forEach(function (e) {
+        if (e.cover && e.cover.value) wanted.push(e.cover.value);
+      });
+      var avatar = Store.settings().profile.avatar;
+      if (avatar) wanted.push(avatar);
+      w.ImgDB.preload(wanted, function () {
         dirty.home = true; dirty.category = true; dirty.calendar = true; dirty.me = true;
         renderTab(App.tab);
       });
@@ -541,9 +551,27 @@
   App.applyPrefs = applyPrefs;
   App.onBack = onBack;
 
+  /* 启动失败（数据损坏、某个模块没加载上）时不要停在白屏，给一个重新加载的出口 */
+  function bootFailed(e) {
+    try { reportCrash('init:' + (e && e.message ? e.message : e)); } catch (e2) { }
+    if (document.querySelector('.boot-fail')) return;
+    var box = document.createElement('div');
+    box.className = 'boot-fail';
+    box.innerHTML = '<div class="bf-emo">☁️</div>' +
+      '<div class="bf-tip">启动时出了点小状况</div>' +
+      '<button class="btn btn-primary" id="bfRetry">重新加载</button>';
+    document.body.appendChild(box);
+    var btn = document.getElementById('bfRetry');
+    if (btn) btn.onclick = function () { location.reload(); };
+  }
+
+  function boot() {
+    try { init(); } catch (e) { bootFailed(e); }
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', boot);
   } else {
-    init();
+    boot();
   }
 })(window);

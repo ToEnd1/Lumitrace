@@ -108,7 +108,7 @@
 
 ## 7. 已知坑
 
-1. **别给每秒变化区域附近的元素加 `backdrop-filter`**。Android WebView 会因下方重绘而重新采样毛玻璃，表现为「一闪一闪」（v1.20 修的就是这个）。同理，全屏大范围 blur 很贵；底部 `.tabbar` 只保留 `blur(12px)`，且滚动时（`html.is-scrolling`）整段关掉。
+1. **别给每秒变化区域附近的元素加 `backdrop-filter`**。Android WebView 会因下方重绘而重新采样毛玻璃，表现为「一闪一闪」（v1.20 修的就是这个）。同理，全屏大范围 blur 很贵：底部 `.tabbar` 只保留 `blur(12px)`、吸顶 `.screen-head` 只保留 `blur(6px)`，且滚动时（`html.is-scrolling`）整段关掉；锁屏、抽屉与模态的遮罩已改成实色半透明，不要再加回去。
 2. **不要写「每帧都跑」的循环**。秒表曾经用 `requestAnimationFrame` 逐帧改进度条，页面开着就一直占满主线程；现在进度条由 CSS 动画（`clkFill`）自己走，JS 只用对齐整秒的 `setTimeout` 改文本。加新动效时同理：优先 `transform` / `opacity`，**别动画 `box-shadow`、`background-position`、`filter`**，那些每帧都要重绘。
 3. **常驻动画要能被暂停**：`html.is-scrolling`（滑动中）与 `html.app-hidden`（退到后台）两份白名单在 [animations.css](app/src/main/assets/web/css/animations.css)，新增无限动画记得加进去。
 4. **`requestPinAppWidget` 返回 true 不代表真的添加成功**，必须回查组件数量；MIUI/HyperOS 等桌面可能完全忽略请求，只能给出手动路径。
@@ -146,5 +146,5 @@
 
 ## 10. 当前状态
 
-- 线上最新：v1.21（下载站 / 网页版 / GitHub Release 三处同步）。这一版是稳定性与帧率专项：去掉每帧跑的计时循环、把重绘型动画改成合成层动画、WebView 崩溃重建与后台暂停。
+- 线上最新：v1.22（下载站 / 网页版 / GitHub Release 三处同步）。这一版继续做稳定性与帧率：去掉整批入场动画（只前 8 项动）、锁屏/抽屉/模态的整屏毛玻璃换成实色底、封面图只把用得到的读进内存并在换图/删日子时清掉旧图、页面挂载与启动失败都有兜底、年进度面板关掉后不再每秒刷新。
 - 已知未做：没有真机自动化测试，小组件在不同厂商桌面的表现只能靠「能力探测 + 手动兜底」；`BRIDGE` 与页面模块都没有类型约束，改字段时记得同步 `store.js` 的 `normalize()`。

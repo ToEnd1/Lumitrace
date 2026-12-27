@@ -238,12 +238,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('今天的格子光环只动透明度',
     /\.cal-cell\.today:not\(\.sel\)::after/.test(animCss) && /todayBreath[\s\S]{0,140}opacity/.test(animCss));
   check('底部毛玻璃降到轻量档', /backdrop-filter: blur\(12px\)/.test(compCss) && !/blur\(22px\)/.test(compCss));
-  check('滚动时关掉底部毛玻璃', /html\.is-scrolling \.tabbar \{[\s\S]{0,140}backdrop-filter: none/.test(animCss));
+  check('滚动时关掉底部毛玻璃', /html\.is-scrolling \.tabbar,[\s\S]{0,180}backdrop-filter: none/.test(animCss));
   check('退到后台暂停装饰动画', /visibilitychange/.test(appJs) && /html\.app-hidden/.test(animCss));
   check('单页渲染失败不拖垮整个应用', /function renderTab\(name\) \{[\s\S]{0,140}try \{/.test(appJs));
   check('渲染进程崩溃后可重建 WebView',
     /onRenderProcessGone/.test(activity) && /recreateWeb\(\)/.test(activity));
   check('退到后台暂停 WebView', /web\.onPause\(\)/.test(activity) && /web\.onResume\(\)/.test(activity));
+
+  const baseCss = require('fs').readFileSync('css/base.css', 'utf8');
+  const homeJs = require('fs').readFileSync('js/home.js', 'utf8');
+  const block = (css, sel) => (css.match(new RegExp(sel + ' \\{[\\s\\S]{0,360}?\\}')) || [''])[0];
+  check('吸顶标题条只用轻量模糊', /\.screen-head \{[\s\S]{0,360}blur\(6px\)/.test(baseCss));
+  check('滚动时吸顶标题条也关掉毛玻璃', /html\.is-scrolling \.screen-head/.test(animCss));
+  check('遮罩与提示条不再做毛玻璃',
+    !/backdrop-filter/.test(block(compCss, '\\.sheet-mask')) &&
+    !/backdrop-filter/.test(block(compCss, '\\.modal-mask')) &&
+    !/backdrop-filter/.test(block(compCss, '\\.toast')));
+  check('锁屏不再整屏毛玻璃', !/backdrop-filter/.test(block(cssPages, '\\.lock-overlay')));
+  check('长列表不再整批播入场动画',
+    /nth-child\(n\+8\) \{ animation: none; \}/.test(animCss) &&
+    /nth-child\(n\+9\) \{ animation: none; \}/.test(animCss));
+  check('年进度面板关掉后停止刷新', /if \(!UI\.isSheetOpen\(\)\) \{ stopYearTimer\(\); return; \}/.test(homeJs));
+  check('页面挂载出错不会留下死页',
+    /try \{ onMount\(s\); \}/.test(coreJs) && /try \{ sheetOpenCb\(\$\('#sheet'\)\); \}/.test(coreJs));
+  const storeJs = require('fs').readFileSync('js/store.js', 'utf8');
+  const imgdbJs = require('fs').readFileSync('js/imgdb.js', 'utf8');
+  check('只把用得到的封面读进内存',
+    /function preload\(wanted, cb\)/.test(imgdbJs) && /ImgDB\.preload\(wanted/.test(appJs));
+  check('换图 / 删日子后清掉旧封面',
+    /function dropCover\(key\)/.test(storeJs) && /dropCover\(beforeCover\)/.test(storeJs) &&
+    /dropCover\(gone\.cover/.test(storeJs));
+  check('启动失败不留白屏', /function bootFailed\(e\)/.test(appJs) && /try \{ init\(\); \}/.test(appJs) &&
+    /\.boot-fail \{/.test(compCss));
 
   w.Store.update(ev0.id, { card: { tag: false, lunar: false, blessing: false, meta: false, radius: 12, opacity: 0.8 } });
   w.Home.render();
