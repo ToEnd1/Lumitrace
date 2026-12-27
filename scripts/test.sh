@@ -28,7 +28,7 @@ FAIL=0
 if [ $# -gt 0 ]; then
   LIST=("$@")
 else
-  LIST=(v112.js smoke.js)
+  LIST=(v112.js smoke.js widgets.js)
 fi
 for f in "${LIST[@]}"; do
   echo "── $f"

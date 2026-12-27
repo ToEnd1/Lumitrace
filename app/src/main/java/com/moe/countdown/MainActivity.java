@@ -676,6 +676,56 @@ public class MainActivity extends Activity {
             return BuildInfo.VERSION_CODE;
         }
 
+        @JavascriptInterface
+        public int sdkInt() {
+            return Build.VERSION.SDK_INT;
+        }
+
+        /* 当前桌面是否支持「从应用内直接把小组件放到桌面」 */
+        @JavascriptInterface
+        public boolean canPinWidget() {
+            if (Build.VERSION.SDK_INT < 26) return false;
+            try {
+                AppWidgetManager m = AppWidgetManager.getInstance(MainActivity.this);
+                return m != null && m.isRequestPinAppWidgetSupported();
+            } catch (Throwable t) {
+                return false;
+            }
+        }
+
+        /* 系统真正注册了哪些样式（部分 ROM 会丢掉个别 provider），逗号分隔的样式序号 */
+        @JavascriptInterface
+        public String installedWidgetStyles() {
+            StringBuilder sb = new StringBuilder();
+            try {
+                AppWidgetManager m = AppWidgetManager.getInstance(MainActivity.this);
+                java.util.HashSet<String> names = new java.util.HashSet<>();
+                for (android.appwidget.AppWidgetProviderInfo info : m.getInstalledProviders()) {
+                    if (info != null && info.provider != null) {
+                        names.add(info.provider.getClassName());
+                    }
+                }
+                for (int i = 0; i < 8; i++) {
+                    if (names.contains(Widgets.cls(i).getName())) {
+                        if (sb.length() > 0) sb.append(',');
+                        sb.append(i);
+                    }
+                }
+            } catch (Throwable ignored) { }
+            return sb.toString();
+        }
+
+        /* 当前默认桌面包名，用来给出对应的添加入口说法 */
+        @JavascriptInterface
+        public String launcherPackage() {
+            try {
+                Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+                android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(i, 0);
+                if (ri != null && ri.activityInfo != null) return ri.activityInfo.packageName;
+            } catch (Throwable ignored) { }
+            return "";
+        }
+
         /* 打开时检查更新：拉取 version.json，回到主线程交给页面处理 */
         @JavascriptInterface
         public void checkUpdate() {
@@ -763,29 +813,61 @@ public class MainActivity extends Activity {
             return ApkInstaller.install(MainActivity.this);
         }
 
-        /* 请求系统把小组件固定到桌面：0 已请求 / 1 桌面不支持 / 2 请求失败 */
+        /* 请求系统把小组件固定到桌面，结果通过 window.__onPinResult 回传 */
         @JavascriptInterface
-        public int pinWidget(final int style, final String eid) {
-            if (Build.VERSION.SDK_INT < 26) return 1;
+        public void pinWidget(final int style, final String eid) {
+            // 必须在主线程发起：桥线程调用时部分桌面会直接忽略请求
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    pinWidgetOnUi(style, eid);
+                }
+            });
+        }
+
+        private void pinWidgetOnUi(final int style, final String eid) {
+            if (Build.VERSION.SDK_INT < 26) {
+                evalJs("window.__onPinResult&&window.__onPinResult(1)");
+                return;
+            }
+            final AppWidgetManager manager = AppWidgetManager.getInstance(MainActivity.this);
+            if (manager == null || !manager.isRequestPinAppWidgetSupported()) {
+                evalJs("window.__onPinResult&&window.__onPinResult(1)");
+                return;
+            }
+            final ComponentName provider = new ComponentName(MainActivity.this, Widgets.cls(style));
+            final int before = manager.getAppWidgetIds(provider).length;
             try {
-                AppWidgetManager manager = AppWidgetManager.getInstance(MainActivity.this);
-                if (manager == null || !manager.isRequestPinAppWidgetSupported()) return 1;
                 SharedPreferences sp = getSharedPreferences(Widgets.PREFS, MODE_PRIVATE);
                 sp.edit().putString("pending_pin_eid", eid == null ? "" : eid)
                         .putLong("pending_pin_at", System.currentTimeMillis()).apply();
+
+                // Android 12+ 系统要回填 EXTRA_APPWIDGET_ID，回调必须可变且为显式 Intent；
+                // targetSdk 34 起可变 PendingIntent 禁止隐式 Intent，这里显式指定组件。
                 Intent done = new Intent(MainActivity.this, WidgetPinReceiver.class);
+                done.setPackage(getPackageName());
                 done.putExtra("eid", eid == null ? "" : eid);
                 int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-                // 系统需要回填 EXTRA_APPWIDGET_ID，Android 12+ 这里必须允许 mutable
                 if (Build.VERSION.SDK_INT >= 31) flags |= PendingIntent.FLAG_MUTABLE;
                 PendingIntent callback = PendingIntent.getBroadcast(
-                        MainActivity.this, 4200 + style, done, flags);
-                boolean ok = manager.requestPinAppWidget(
-                        new ComponentName(MainActivity.this, Widgets.cls(style)), null, callback);
-                if (!ok) sp.edit().remove("pending_pin_eid").remove("pending_pin_at").apply();
-                return ok ? 0 : 2;
-            } catch (Throwable ignored) {
-                return 2;
+                        MainActivity.this, 4200 + style + (int) (System.currentTimeMillis() % 1000), done, flags);
+
+                boolean ok = manager.requestPinAppWidget(provider, null, callback);
+                if (!ok) {
+                    sp.edit().remove("pending_pin_eid").remove("pending_pin_at").apply();
+                    evalJs("window.__onPinResult&&window.__onPinResult(2)");
+                    return;
+                }
+                // 接口返回 true 不代表桌面真的放了组件：稍后回查数量，没变就如实报告
+                new android.os.Handler(getMainLooper()).postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        int after = manager.getAppWidgetIds(provider).length;
+                        evalJs("window.__onPinResult&&window.__onPinResult(" + (after > before ? 0 : 3) + ")");
+                    }
+                }, 1800L);
+            } catch (Throwable t) {
+                evalJs("window.__onPinResult&&window.__onPinResult(2)");
             }
         }
 

@@ -71,7 +71,11 @@
       p.classList.toggle('active', p.id === 'page-' + name);
     });
     $$('.tab').forEach(function (t) {
-      t.classList.toggle('active', t.getAttribute('data-tab') === name);
+      var on = t.getAttribute('data-tab') === name;
+      t.classList.toggle('active', on);
+      // 读屏时能听出当前在第几个页面
+      if (on) t.setAttribute('aria-current', 'page');
+      else t.removeAttribute('aria-current');
     });
     if (dirty[name]) renderTab(name);
     if (w.Home && w.Home.setVisible) w.Home.setVisible(name === 'home' && UI.screenCount() === 0);

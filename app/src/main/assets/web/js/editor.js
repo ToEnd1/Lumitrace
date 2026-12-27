@@ -60,9 +60,19 @@
       cover: { kind: 'auto', value: '' },
       style: 'cute',
       reminders: { on: false, days: [3, 1, 0], time: (Store.settings().notify && Store.settings().notify.time) || '09:00' },
-      locked: false, pwd: ''
+      locked: false, pwd: '',
+      card: { tag: true, lunar: true, blessing: true, meta: true, radius: 26, opacity: 1 },
+      capsule: { on: false, at: isoAfterDays(365), to: '', text: '' }
     };
   }
+
+  function isoAfterDays(n) {
+    var d = new Date();
+    d.setDate(d.getDate() + n);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
   function repeatHintText() {
     if (draft.repeat === 'year') return '生日 / 节日会自动计算下一次出现的日期';
@@ -95,7 +105,14 @@
           days: (ev.reminders.days || [3, 1, 0]).slice(),
           time: ev.reminders.time || '09:00'
         },
-        locked: !!ev.locked, pwd: ev.pwd || ''
+        locked: !!ev.locked, pwd: ev.pwd || '',
+        card: ev.card || { tag: true, lunar: true, blessing: true, meta: true, radius: 26, opacity: 1 },
+        capsule: (function () {
+          var cp = Store.capsules().filter(function (c) { return c.eventId === ev.id; })[0];
+          return cp
+            ? { on: true, at: cp.openAt, to: cp.to || '', text: cp.content || '' }
+            : { on: false, at: isoAfterDays(365), to: '', text: '' };
+        })()
       };
     } else {
       draft = freshDraft();
@@ -165,6 +182,13 @@
       if (l.festival) s += ' · ' + l.festival;
     }
     return s;
+  }
+
+  function cardToggle(id, label, on) {
+    return '<div class="setting-row">' +
+      '<div class="grow"><div style="font-size:.9rem">' + label + '</div></div>' +
+      '<div class="switch ' + (on ? 'on' : '') + '" data-card-toggle="' + id + '"></div>' +
+      '</div>';
   }
 
   function sheetHTML() {
@@ -335,6 +359,46 @@
       '<div class="setting-row ' + (draft.locked ? '' : 'hidden') + '" id="pwdRow">' +
       '<div class="ico">' + icon('check', 16) + '</div>' +
       '<input class="input-inline" id="edPwd" type="number" inputmode="numeric" maxlength="6" placeholder="设置 4-6 位数字密码" value="' + esc(draft.pwd) + '">' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+
+      '<div class="edit-section">' +
+      '<div class="cap">' + icon('sliders', 14) + '卡片显示内容</div>' +
+      '<div class="setting-group" style="margin:0">' +
+      cardToggle('swTag', '分类标签', draft.card.tag) +
+      cardToggle('swLunar', '农历日期', draft.card.lunar) +
+      cardToggle('swBless', '寄语', draft.card.blessing) +
+      cardToggle('swMeta', '日期与星期', draft.card.meta) +
+      '<div class="setting-row">' +
+      '<div class="grow"><div style="font-size:.9rem">圆角</div></div>' +
+      '<input type="range" min="8" max="34" step="2" id="cardRadius" value="' + (draft.card.radius || 26) + '" class="range-input">' +
+      '</div>' +
+      '<div class="setting-row">' +
+      '<div class="grow"><div style="font-size:.9rem">不透明度</div></div>' +
+      '<input type="range" min="60" max="100" step="5" id="cardOpacity" value="' + Math.round((draft.card.opacity || 1) * 100) + '" class="range-input">' +
+      '</div>' +
+      '</div>' +
+      '</div>' +
+
+      '<div class="edit-section">' +
+      '<div class="cap">' + icon('mail', 14) + '时间胶囊</div>' +
+      '<div class="setting-group" style="margin:0">' +
+      '<div class="setting-row">' +
+      '<div class="grow"><div style="font-size:.9rem">同时存一封给未来的信</div>' +
+      '<div class="tiny muted" style="margin-top:2px">到期那天才能在「胶囊」里打开</div></div>' +
+      '<div class="switch ' + (draft.capsule.on ? 'on' : '') + '" id="cpSwitch"></div>' +
+      '</div>' +
+      '<div id="cpBox" class="' + (draft.capsule.on ? '' : 'hidden') + '">' +
+      '<div class="row" style="margin-top:10px">' +
+      '<span class="tiny muted grow">解封日期</span>' +
+      '<input type="date" class="time-input" id="cpDate" value="' + esc(draft.capsule.at) + '">' +
+      '</div>' +
+      '<div class="row" style="margin-top:8px">' +
+      '<span class="tiny muted grow">致</span>' +
+      '<input class="input grow" id="cpTo" maxlength="12" placeholder="未来的我" value="' + esc(draft.capsule.to) + '">' +
+      '</div>' +
+      '<textarea class="textarea" id="cpText" style="margin-top:8px" maxlength="500" placeholder="想对那时的自己说些什么…">' + esc(draft.capsule.text) + '</textarea>' +
       '</div>' +
       '</div>' +
       '</div>' +
@@ -610,6 +674,33 @@
         draft.pwd = e.target.value;
       });
 
+      // 卡片显示内容与外观
+      var cardMap = { swTag: 'tag', swLunar: 'lunar', swBless: 'blessing', swMeta: 'meta' };
+      Array.prototype.forEach.call(sheet.querySelectorAll('[data-card-toggle]'), function (sw) {
+        sw.onclick = function () {
+          var key = cardMap[sw.getAttribute('data-card-toggle')];
+          draft.card[key] = !draft.card[key];
+          sw.classList.toggle('on', draft.card[key]);
+        };
+      });
+      $('#cardRadius', sheet).addEventListener('input', function (e) {
+        draft.card.radius = parseInt(e.target.value, 10) || 26;
+      });
+      $('#cardOpacity', sheet).addEventListener('input', function (e) {
+        draft.card.opacity = (parseInt(e.target.value, 10) || 100) / 100;
+      });
+
+      // 时间胶囊
+      var cpSw = $('#cpSwitch', sheet);
+      cpSw.onclick = function () {
+        draft.capsule.on = !draft.capsule.on;
+        cpSw.classList.toggle('on', draft.capsule.on);
+        $('#cpBox', sheet).classList.toggle('hidden', !draft.capsule.on);
+      };
+      $('#cpDate', sheet).addEventListener('change', function (e) { draft.capsule.at = e.target.value; });
+      $('#cpTo', sheet).addEventListener('input', function (e) { draft.capsule.to = e.target.value; });
+      $('#cpText', sheet).addEventListener('input', function (e) { draft.capsule.text = e.target.value; });
+
       // 关闭 / 保存
       $('#sheetClose', sheet).onclick = UI.closeSheet;
       $('#btnCancel', sheet).onclick = UI.closeSheet;
@@ -626,6 +717,10 @@
     }
     if (draft.locked && !/^\d{4,6}$/.test(draft.pwd)) {
       UI.toast('请设置 4-6 位数字密码');
+      return;
+    }
+    if (draft.capsule.on && Calc.daysBetween(Calc.today(), Calc.parseISO(draft.capsule.at)) <= 0) {
+      UI.toast('胶囊解封日期要选今天之后');
       return;
     }
     var solarDate, lunarVal;
@@ -661,7 +756,11 @@
         time: draft.reminders.time
       },
       locked: draft.locked,
-      pwd: draft.locked ? draft.pwd : ''
+      pwd: draft.locked ? draft.pwd : '',
+      card: {
+        tag: !!draft.card.tag, lunar: !!draft.card.lunar, blessing: !!draft.card.blessing,
+        meta: !!draft.card.meta, radius: draft.card.radius || 26, opacity: draft.card.opacity || 1
+      }
     };
 
     var ev;
@@ -671,6 +770,21 @@
       ev = Store.add(payload);
     }
     Native2.syncEvent(ev);
+    if (draft.capsule.on) {
+      var linked = Store.capsules().filter(function (c) { return c.eventId === ev.id; })[0];
+      var cpData = {
+        title: payload.title,
+        to: draft.capsule.to,
+        content: draft.capsule.text,
+        emoji: payload.emoji,
+        grad: 'g1',
+        openAt: draft.capsule.at,
+        remind: true,
+        eventId: ev.id
+      };
+      var saved = linked ? Store.updateCapsule(linked.id, cpData) : Store.addCapsule(cpData);
+      if (saved) Native2.syncCapsule(saved);
+    }
     UI.closeSheet();
     UI.haptic(18);
 

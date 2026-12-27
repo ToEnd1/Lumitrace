@@ -49,16 +49,29 @@
     var inf = Calc.info(ev);
     var cat = Store.catById(ev.cat);
     var lunar = Calc.lunarOf(inf.target);
-    var bgStyle = '';
+    var card = ev.card || {};
+    var styles = [];
     if (ev.color) {
-      bgStyle = ' style="background:linear-gradient(150deg,' + tint(ev.color, 0.78) + ',' + tint(ev.color, 0.28) + ')"';
+      styles.push('background:linear-gradient(150deg,' + tint(ev.color, 0.78) + ',' + tint(ev.color, 0.28) + ')');
     }
+    if (card.radius) styles.push('border-radius:' + card.radius + 'px');
+    if (card.opacity && card.opacity < 1) styles.push('opacity:' + card.opacity);
+    var bgStyle = styles.length ? ' style="' + styles.join(';') + '"' : '';
     var cls = 'focus-card ' + (ev.color ? '' : inf.urgency.cls);
     var dayLabel = inf.isToday ? '今天' : (inf.isPast ? '已经' : '还有');
-    var sub = inf.isToday ? '就是今天 · ' + Calc.weekday(inf.target)
-      : (inf.isPast ? Calc.weekday(inf.target) : Calc.weekday(inf.target));
+    var sub = inf.isToday ? '就是今天 · ' + Calc.weekday(inf.target) : Calc.weekday(inf.target);
     var precise = Store.settings().preciseHome;
     var lunarText = lunar.festival ? (lunar.festival + ' · ' + lunar.text) : lunar.text;
+
+    var metaParts = [];
+    if (card.meta !== false) metaParts.push(Calc.fmtCN(inf.target), sub);
+    if (card.lunar !== false) metaParts.push('农历' + lunarText);
+    if (inf.ordinal > 1) metaParts.push('第 ' + inf.ordinal + ' 次');
+    var metaHTML = metaParts.length
+      ? '<div class="focus-meta">' + esc(metaParts.join(' · ')) + '</div>' : '';
+    var tagHTML = card.tag !== false
+      ? '<span class="tag">' + esc(cat.emoji) + ' ' + esc(cat.name) + '</span>'
+      : '<span class="tag ghost">' + esc(cat.emoji) + '</span>';
 
     var main = precise && !inf.isPast && !inf.isToday
       ? '<div class="focus-precise" id="focusPrecise">' + preciseMarkup(inf.target) + '</div>'
@@ -72,7 +85,7 @@
 
     return '<div class="' + cls + '" id="focusCard" data-id="' + esc(ev.id) + '"' + bgStyle + '>' +
       '<div class="focus-top">' +
-      '<span class="tag">' + esc(cat.emoji) + ' ' + esc(cat.name) + '</span>' +
+      tagHTML +
       '<span class="spacer"></span>' +
       '<button class="mode-btn" id="focusMode">' + icon(precise ? 'sort' : 'sparkle', 12) +
       (precise ? ' 仅天数' : ' 精确时间') + '</button>' +
@@ -80,9 +93,8 @@
       main +
       '<div class="focus-title"><span class="emo">' + esc(ev.emoji || '✨') + '</span>' +
       esc(ev.title) + (ev.locked ? ' ' + icon('lock', 14) : '') + '</div>' +
-      '<div class="focus-meta">' + Calc.fmtCN(inf.target) + ' · ' + sub + ' · 农历' + esc(lunarText) +
-      (inf.ordinal > 1 ? ' · 第 ' + inf.ordinal + ' 次' : '') + '</div>' +
-      (ev.blessing ? '<div class="focus-blessing">“' + esc(ev.blessing) + '”</div>' : '') +
+      metaHTML +
+      (card.blessing !== false && ev.blessing ? '<div class="focus-blessing">“' + esc(ev.blessing) + '”</div>' : '') +
       '<div class="focus-deco">' +
       '<span class="fc-cloud"><svg width="118" height="58" viewBox="0 0 120 60" fill="rgba(255,255,255,.55)"><path d="M28 46c-9 0-16-6-16-14S19 18 28 18c3-8 10-13 18-13 10 0 18 7 20 17 8 0 14 5 14 12s-6 12-14 12H28z"/></svg></span>' +
       '<span class="fc-star">' + icon('star', 30) + '</span>' +
@@ -196,25 +208,87 @@
       '<span class="arrow">' + icon('down', 16) + '</span>' +
       '<span>' + title + '</span>' +
       '<span class="pill">' + list.length + '</span>' +
-      (key === 'past' ? '<span class="more">滑动可编辑</span>' : '<span class="more">左滑操作</span>') +
+      (key === 'past' ? '' : '<span class="more">左滑</span>') +
       '</div>' + body + '</div>';
   }
 
   /* 一年的进度条 */
-  function yearBar() {
+  function yearStats() {
     var now = new Date();
     var start = new Date(now.getFullYear(), 0, 1);
     var end = new Date(now.getFullYear() + 1, 0, 1);
     var total = Math.round((end - start) / 86400000);
     var passed = Math.floor((now - start) / 86400000) + 1;
-    var left = total - passed;
-    var pct = Math.min(100, passed / total * 100);
-    return '<div class="year-bar">' +
-      '<div class="yb-head"><span class="yb-year">' + now.getFullYear() + ' 这一年</span>' +
-      '<span class="yb-pct">已走过 ' + pct.toFixed(0) + '%</span></div>' +
-      '<div class="yb-track"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
-      '<div class="yb-foot">第 ' + passed + ' / ' + total + ' 天 · 还剩 ' + left + ' 天</div>' +
-      '</div>';
+    var ratio = (now - start) / (end - start);
+    return {
+      year: now.getFullYear(), total: total, passed: passed,
+      left: total - passed,
+      pct: Math.min(100, Math.max(0, ratio * 100)),
+      restPct: Math.min(100, Math.max(0, 100 - ratio * 100)),
+      elapsedMs: now - start
+    };
+  }
+
+  function yearBar() {
+    var s = yearStats();
+    return '<button class="year-bar" id="yearBar" aria-label="查看年度进度详情">' +
+      '<div class="yb-head"><span class="yb-year">' + s.year + ' 这一年</span>' +
+      '<span class="yb-pct">已走过 ' + s.pct.toFixed(0) + '%</span></div>' +
+      '<div class="yb-track"><i style="width:' + s.pct.toFixed(1) + '%"></i></div>' +
+      '<div class="yb-foot">第 ' + s.passed + ' / ' + s.total + ' 天 · 还剩 ' + s.left + ' 天' +
+      '<span class="yb-more">' + icon('right', 12) + '</span></div>' +
+      '</button>';
+  }
+
+  var yearTimer = null;
+
+  function stopYearTimer() {
+    if (yearTimer) { clearInterval(yearTimer); yearTimer = null; }
+  }
+
+  function openYear() {
+    UI.openSheet(
+      '<div class="sheet-head"><span class="grabber"></span><span class="title">' + yearStats().year + ' 年进度</span>' +
+      '<button class="icon-btn plain" id="ydClose">' + icon('close', 20) + '</button></div>' +
+      '<div class="sheet-body">' +
+      '<div class="yd-main">' +
+      '<div class="yd-num" id="ydPct">–</div>' +
+      '<div class="yd-unit">% 已经走过</div>' +
+      '</div>' +
+      '<div class="yd-grid">' +
+      '<div class="yd-cell"><div class="yd-k">第几天</div><div class="yd-v" id="ydDay">–</div></div>' +
+      '<div class="yd-cell"><div class="yd-k">剩余天数</div><div class="yd-v" id="ydLeft">–</div></div>' +
+      '<div class="yd-cell"><div class="yd-k">已过时间</div><div class="yd-v" id="ydElapsed">–</div></div>' +
+      '<div class="yd-cell"><div class="yd-k">还剩</div><div class="yd-v" id="ydRest">–</div></div>' +
+      '</div>' +
+      '<div class="yd-track"><i id="ydFill"></i></div>' +
+      '<div class="yd-note" id="ydNote"></div>' +
+      '</div>',
+      function (sheet) {
+        $('#ydClose', sheet).onclick = function () { stopYearTimer(); UI.closeSheet(); };
+        var paint = function () {
+          var node = document.getElementById('ydPct');
+          if (!node) { stopYearTimer(); return; }
+          var s = yearStats();
+          node.textContent = s.pct.toFixed(8);
+          var d = document.getElementById('ydDay');
+          var l = document.getElementById('ydLeft');
+          var e = document.getElementById('ydElapsed');
+          var r = document.getElementById('ydRest');
+          var f = document.getElementById('ydFill');
+          var n = document.getElementById('ydNote');
+          if (d) d.textContent = s.passed + ' 天';
+          if (l) l.textContent = s.left + ' 天';
+          if (e) e.textContent = Math.floor(s.elapsedMs / 3600000) + ' 小时';
+          if (r) r.textContent = s.restPct.toFixed(2) + '%';
+          if (f) f.style.width = s.pct.toFixed(3) + '%';
+          if (n) n.textContent = s.total + ' 天的 ' + s.year + ' 年 · 百分比精确到小数点后 8 位，每秒刷新';
+        };
+        paint();
+        stopYearTimer();
+        yearTimer = setInterval(paint, 1000);
+      }
+    );
   }
 
   function render() {
@@ -274,6 +348,7 @@
   function setVisible(v) {
     if (!v) {
       if (tickTimer) { tickTimer.stop(); tickTimer = null; }
+      stopYearTimer();
     } else if (!tickTimer) {
       startTick();
     }
@@ -303,6 +378,7 @@
       curX = baseX;
       active = true; locked = null; moved = false;
       row.classList.add('dragging');
+      wrapEl.classList.add('dragging');
     }, { passive: true });
 
     row.addEventListener('touchmove', function (e) {
@@ -326,6 +402,7 @@
       if (!active) return;
       active = false;
       row.classList.remove('dragging');
+      wrapEl.classList.remove('dragging');
       if (!moved) return;
       if (curX < -MAX / 2.4) {
         closeOpenRow();
@@ -342,6 +419,7 @@
     row.addEventListener('touchcancel', function () {
       active = false;
       row.classList.remove('dragging');
+      wrapEl.classList.remove('dragging');
       row.style.transform = wrapEl.classList.contains('open') ? 'translateX(' + (-MAX) + 'px)' : 'translateX(0)';
     });
   }
@@ -367,6 +445,8 @@
     if (cpEntry) cpEntry.onclick = function () { w.Capsule.openList(); };
     var cpNav = $('#homeCapsule');
     if (cpNav) cpNav.onclick = function () { w.Capsule.openList(); };
+    var ybar = $('#yearBar');
+    if (ybar) ybar.onclick = openYear;
     var sb = $('#homeSearch');
     if (sb) sb.onclick = function () { if (w.Search) w.Search.open(); };
     var chip = $('#skinChip');

@@ -33,7 +33,8 @@
     notify: { on: true, time: '09:00' },
     shareSig: '',
     firstRun: true,
-    widget: { style: 'minimal', breathe: 'light', count: 1 },
+    // sub/chrono/accent：新加的小组件默认显示哪些内容，单个组件在桌面配置页还能各自覆盖
+    widget: { style: 'minimal', breathe: 'light', count: 1, sub: true, chrono: true, accent: 0 },
     life: { birth: '', age: 80 },
     capsuleHint: true,
     lastPrompt: 0          // 上次主动提示过的版本号，避免每次打开都弹
@@ -397,6 +398,7 @@
       locked: !!e.locked,
       pwd: e.pwd || '',
       style: e.style || 'cute',
+      card: e.card || { tag: true, lunar: true, blessing: true, meta: true, radius: 26, opacity: 1 },
       createdAt: e.createdAt || Date.now()
     };
     if (o.cal === 'lunar' && !o.lunar) {
@@ -466,6 +468,7 @@
       openAt: c.openAt || iso(addDays(new Date(), 365)),
       createdAt: c.createdAt || Date.now(),
       openedAt: c.openedAt || 0,
+      eventId: c.eventId || '',
       remind: c.remind !== false
     };
   }

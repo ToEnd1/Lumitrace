@@ -172,6 +172,29 @@ public class Widgets {
         setText(v, c, "w_emoji", emoji);
         setText(v, c, "w_date", sub);
 
+        // 每个小组件自己的显示选项（桌面配置页里改）；没单独设置过就用 App 里设的默认值
+        String rawCfg = "";
+        try {
+            SharedPreferences wsp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            rawCfg = wsp.getString("wcfg_" + widgetId, "");
+        } catch (Throwable ignored) { }
+        JSONObject cfg = null;
+        if (rawCfg.length() > 0) {
+            try { cfg = new JSONObject(rawCfg); } catch (Throwable ignored) { }
+        }
+        boolean showSub = cfg != null ? cfg.optBoolean("sub", true) : (d == null || d.optBoolean("sub", true));
+        boolean showChrono = cfg != null ? cfg.optBoolean("chrono", true) : (d == null || d.optBoolean("chrono", true));
+        int accent = cfg != null ? cfg.optInt("accent", 0) : (d != null ? d.optInt("accent", 0) : 0);
+        if (!showSub) hide(v, c, "w_date");
+        if (!showChrono) hide(v, c, "w_chrono");
+        if (accent > 0) {
+            int[] tones = new int[]{0, 0xFFD98878, 0xFF6FA7B8, 0xFF7FA88F};
+            if (accent < tones.length) {
+                int daysView = id(c, "w_days");
+                if (daysView != 0) v.setTextColor(daysView, tones[accent]);
+            }
+        }
+
         // 呼吸感：秒级跳动交给 Chronometer（系统驱动，不耗电）
         int chrono = id(c, "w_chrono");
         if (chrono != 0) {
@@ -253,6 +276,10 @@ public class Widgets {
         PendingIntent pi = pendingOpen(c, widgetId * 16, first != null ? first.optString("id", "") : "");
         int root = id(c, "w_root");
         if (root != 0) v.setOnClickPendingIntent(root, pi);
+
+        // 样式分支里可能又把它们显示出来，这里按用户选择再收一次
+        if (!showSub) hide(v, c, "w_date");
+        if (!showChrono) hide(v, c, "w_chrono");
 
         return v;
     }

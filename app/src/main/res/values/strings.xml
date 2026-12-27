@@ -16,4 +16,12 @@
     <string name="sc_capsule">时间胶囊</string>
     <string name="sc_capsule_long">写一封给未来的信</string>
     <string name="widget_configure">选择要显示的日子</string>
+    <string name="widget_label_minimal">溯流光 · 极简</string>
+    <string name="widget_label_cute">溯流光 · 可爱</string>
+    <string name="widget_label_progress">溯流光 · 进度</string>
+    <string name="widget_label_journal">溯流光 · 手账</string>
+    <string name="widget_label_glass">溯流光 · 毛玻璃</string>
+    <string name="widget_label_liquid">溯流光 · 液态玻璃</string>
+    <string name="widget_label_liquid_dark">溯流光 · 暗夜玻璃</string>
+    <string name="widget_label_list">溯流光 · 日子列表</string>
 </resources>

@@ -292,11 +292,24 @@
   function render(ev) {
     var inf = Calc.info(ev);
     var cov = coverStyle(ev);
+    var card = ev.card || {};
     var dayLabel = inf.isToday ? '就是今天' : (inf.isPast ? '已经过去' : '还有');
     var num = inf.isToday ? 0 : inf.absDays;
+    var heroStyle = cov.style || '';
+    var extra = '';
+    if (card.radius) extra += 'border-radius:' + card.radius + 'px;';
+    if (card.opacity && card.opacity < 1) extra += 'opacity:' + card.opacity + ';';
+    if (extra) {
+      heroStyle = heroStyle
+        ? heroStyle.replace(/^\s*style="/, 'style="' + extra)
+        : ' style="' + extra + '"';
+    }
+    var subParts = [];
+    if (card.meta !== false) subParts.push(Calc.fmtCN(inf.target), Calc.weekday(inf.target));
+    if (card.lunar !== false) subParts.push('农历' + Calc.lunarOf(inf.target).text);
 
     var html =
-      '<div class="detail-hero ' + cov.cls + '"' + (cov.style || '') + '>' +
+      '<div class="detail-hero ' + cov.cls + '"' + heroStyle + '>' +
       cov.html +
       '<button class="detail-back" id="dBack">' + icon('back', 20) + '</button>' +
       '<button class="detail-more" id="dMore">' + icon('more', 20) + '</button>' +
@@ -306,8 +319,7 @@
       '<span class="detail-unit">天</span>' +
       '</div>' +
       '<div class="detail-title"><span>' + esc(ev.emoji || '✨') + '</span>' + esc(ev.title) + '</div>' +
-      '<div class="detail-sub">' + Calc.fmtCN(inf.target) + ' ' + Calc.weekday(inf.target) +
-      ' · 农历' + esc(Calc.lunarOf(inf.target).text) + '</div>' +
+      (subParts.length ? '<div class="detail-sub">' + esc(subParts.join(' · ')) + '</div>' : '') +
       heroPillsHTML(ev) +
       '</div>' +
       '<div class="detail-body">' +
@@ -318,7 +330,7 @@
       '<div class="detail-card d-sec">' + secHead('日子信息') + infoHTML(ev, inf) + '</div>' +
       reminderCardHTML(ev) +
       (ev.note ? noteCardHTML(ev.note) : '') +
-      (ev.blessing ? quoteCardHTML(ev.blessing) : '') +
+      (card.blessing !== false && ev.blessing ? quoteCardHTML(ev.blessing) : '') +
       subtaskCardHTML(ev) +
       '</div>' +
       '<div class="detail-foot">' +
@@ -397,7 +409,7 @@
       row('pin', isPinned ? '取消置顶' : '置顶到首页', 'mPin') +
       row('archive', isArch ? '取消归档' : '归档这个日子', 'mArch') +
       row('lock', ev.locked ? '关闭密码锁' : '设置密码锁', 'mLock') +
-      row('grid', '添加小组件到桌面', 'mAddWidget') +
+      row('grid', (Native2.canPinWidget && Native2.canPinWidget()) ? '添加小组件到桌面' : '如何添加小组件', 'mAddWidget') +
       row('share', '生成分享卡片', 'mShare') +
       '</div>' +
       '<div class="setting-group">' +

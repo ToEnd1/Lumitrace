@@ -168,7 +168,7 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   margin-bottom: 10px;
   border-radius: 22px;
   overflow: hidden;
-  background: var(--bg-2);
+  background: transparent;
 }
 .swipe-actions {
   position: absolute;
@@ -178,6 +178,14 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   display: flex;
   align-items: stretch;
   gap: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s var(--ease-soft), visibility 0.18s;
+}
+.swipe-wrap.dragging .swipe-actions,
+.swipe-wrap.open .swipe-actions {
+  opacity: 1;
+  visibility: visible;
 }
 .swipe-actions button {
   width: 66px;
@@ -200,7 +208,7 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   gap: 12px;
   padding: 12px 14px;
   border-radius: 22px;
-  background: linear-gradient(115deg, var(--card), var(--white-80));
+  background: var(--card);
   border: 1px solid var(--card-line);
   box-shadow: var(--shadow-sm);
   transition: transform 0.38s var(--ease-flow), background 0.28s var(--ease-soft), box-shadow 0.3s var(--ease-soft);
@@ -1647,14 +1655,19 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
   align-items: center;
   gap: 5px;
   height: 36px;
-  padding: 0 11px;
-  border: 0;
+  padding: 0 12px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border: 1px solid var(--card-line);
   border-radius: 18px;
   background: var(--card);
   color: var(--ink-2);
   box-shadow: var(--shadow-sm);
   font-size: 0.75rem;
 }
+.capsule-nav svg { flex: 0 0 auto; }
+.head-actions { flex: 0 0 auto; }
+.page-head > div:first-child { min-width: 0; }
 .capsule-nav b {
   position: absolute;
   top: -5px;
@@ -1984,13 +1997,19 @@ html[data-theme="dark"] .d-quote { background: linear-gradient(135deg, #3A3029, 
 
 /* ---------- 一年进度条 ---------- */
 .year-bar {
+  display: block;
+  width: 100%;
   margin: 0 0 12px;
   padding: 10px 14px 9px;
   border-radius: 18px;
   background: var(--white-80);
   border: 1px solid var(--card-line);
   box-shadow: var(--shadow-sm);
+  text-align: left;
+  font-family: inherit;
+  transition: transform 0.3s var(--ease-flow), box-shadow 0.3s var(--ease-soft);
 }
+.year-bar:active { transform: scale(0.988); box-shadow: var(--shadow); }
 .year-bar .yb-head { display: flex; align-items: baseline; gap: 8px; }
 .year-bar .yb-year { color: var(--ink-2); font-size: 0.72rem; letter-spacing: 0.1em; }
 .year-bar .yb-pct { margin-left: auto; color: var(--blue-deep); font-family: var(--font-num); font-size: 0.82rem; font-weight: 700; }
@@ -2009,6 +2028,44 @@ html[data-theme="dark"] .year-bar .yb-pct { color: var(--blue); }
   to { background-position: 100% 50%; }
 }
 .year-bar .yb-foot { margin-top: 6px; color: var(--ink-3); font-size: 0.62rem; letter-spacing: 0.04em; }
+.yb-more { float: right; display: inline-flex; color: var(--ink-3); }
+
+/* 年度进度详情 */
+.yd-main { text-align: center; padding: 6px 0 14px; }
+.yd-num {
+  font-family: var(--font-num);
+  font-size: 2.5rem;
+  font-weight: 800;
+  color: var(--blue-deep);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="dark"] .yd-num { color: var(--blue); }
+.yd-unit { color: var(--ink-3); font-size: 0.7rem; letter-spacing: 0.08em; margin-top: 2px; }
+.yd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.yd-cell {
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: var(--bg-2);
+}
+.yd-k { color: var(--ink-3); font-size: 0.66rem; }
+.yd-v { color: var(--ink); font-size: 0.95rem; font-weight: 700; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.yd-track {
+  height: 8px;
+  margin-top: 16px;
+  border-radius: 4px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.yd-track i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--blue), var(--peach));
+  transition: width 0.6s var(--ease-flow);
+}
+.yd-note { margin-top: 12px; color: var(--ink-3); font-size: 0.66rem; line-height: 1.7; }
 
 /* ---------- 检查更新 ---------- */
 .up-card {
@@ -2062,3 +2119,65 @@ html[data-theme="dark"] .up-prog { background: #332C33; }
   line-height: 1.7;
   white-space: pre-wrap;
 }
+
+/* ---------- 添加小组件引导 ---------- */
+.pin-lead {
+  padding: 14px 15px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(169, 212, 223, 0.24), rgba(242, 180, 165, 0.20));
+}
+.pin-lead b { display: block; color: var(--ink); font-size: 0.92rem; }
+.pin-lead p { margin: 6px 0 0; color: var(--ink-2); font-size: 0.72rem; line-height: 1.75; }
+.pin-steps { margin-top: 14px; }
+.pin-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+.pin-step i {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--bg-2);
+  color: var(--blue-deep);
+  font-size: 0.68rem;
+  font-style: normal;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* ---------- 编辑页滑杆 ---------- */
+.range-input {
+  flex: 0 0 118px;
+  height: 22px;
+  accent-color: var(--peach-deep);
+  background: transparent;
+}
+
+/* 卡片标签只留表情时的样式 */
+.focus-top .tag.ghost {
+  background: transparent;
+  padding-left: 2px;
+  font-size: 1rem;
+}
+
+/* 宽屏 / 平板：内容居中收窄，避免卡片被拉成一条 */
+@media (min-width: 600px) {
+  .page-head,
+  .year-bar,
+  .focus-card,
+  .cp-entry,
+  .group-title,
+  .group-body,
+  .load-more,
+  .today-card {
+    max-width: 560px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+.pin-lead.ok { background: linear-gradient(135deg, rgba(159, 205, 180, 0.30), rgba(169, 212, 223, 0.22)); }

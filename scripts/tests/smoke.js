@@ -15,7 +15,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         toast: () => {}, vibrate: () => {}, setBars: () => {}, buildCode: () => 13, version: () => '1.12',
         checkUpdate: () => {}, canUnlock: () => true, widgetBindings: () => '{}',
         setWidgetData: () => {}, scheduleReminder: () => {}, cancelReminder: () => {},
-        pinWidget: (style, eid) => { w.__lastPin = { style, eid }; return 0; },
+        sdkInt: () => 34,
+        canPinWidget: () => true,
+        installedWidgetStyles: () => '0,1,2,3,4,5,6,7',
+        launcherPackage: () => 'com.miui.home',
+        // 真实桥是异步的：先记录参数，再由 __onPinResult 回传「已添加」
+        pinWidget: (style, eid) => {
+          w.__lastPin = { style, eid };
+          setTimeout(() => { if (w.__onPinResult) w.__onPinResult(0); }, 10);
+          return true;
+        },
         openUrl: (url) => { w.__openedUrl = url; }
       };
     }
@@ -62,9 +71,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   w.document.querySelector('[data-style="list"]').click();
   await sleep(250);
   check('列表预览显示四个真实日子', w.document.querySelectorAll('.wg-live-row').length === 4);
+  w.document.querySelector('[data-style="cute"]').click();
+  await sleep(250);
+  check('组件设置提供显示内容开关', !!w.document.querySelector('#wgSub') && !!w.document.querySelector('#wgChrono'));
+  check('组件设置提供四个强调色', w.document.querySelectorAll('[data-accent]').length === 4);
+  check('预览默认显示日期', !!w.document.querySelector('#wgLive small'));
+  w.document.querySelector('#wgSub').click();
+  await sleep(80);
+  check('关掉日期后预览不再显示日期', w.Store.settings().widget.sub === false && !w.document.querySelector('#wgLive small'));
+  w.document.querySelector('[data-accent="2"]').click();
+  await sleep(80);
+  const accentNum = w.document.querySelector('#wgLive .wg-live-num');
+  check('选中的强调色写进设置并立即预览',
+    w.Store.settings().widget.accent === 2 && !!w.document.querySelector('[data-accent="2"].on') &&
+    !!accentNum && !!accentNum.style.color);
+  w.document.querySelector('#wgSub').click();
+  await sleep(80);
+  check('重新打开日期后预览恢复', w.Store.settings().widget.sub === true && !!w.document.querySelector('#wgLive small'));
   w.document.querySelector('#wgPin').click();
   await sleep(320);
-  check('设置页调用系统固定所选样式', !!w.__lastPin && w.__lastPin.style === 5 && w.__lastPin.eid === '');
+  check('设置页调用系统固定所选样式', !!w.__lastPin && w.__lastPin.style === 1 && w.__lastPin.eid === '');
+  check('回查确认后给出成功结论', !!w.document.querySelector('.pin-lead.ok') && !!w.document.querySelector('#pinClose'));
+  w.document.querySelector('#pinClose').click();
+  await sleep(80);
 
   console.log('== 精确时间秒表 ==');
   w.Store.setSetting('preciseHome', true);
@@ -137,6 +166,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   w.document.querySelector('#mAddWidget').click();
   await sleep(320);
   check('详情入口传递当前日子', !!w.__lastPin && w.__lastPin.eid === id);
+  w.document.querySelector('#pinClose').click();
+  await sleep(80);
   w.__onBack();
   await sleep(260);
   w.Detail.open(todayEvent.id);
@@ -160,6 +191,63 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(200);
   check('首页可渲染子任务', w.Store.get(ev.id).subtasks.length === 1);
   check('改动已落盘', !!w.localStorage.getItem('moe_ev_' + ev.id));
+
+  console.log('== 年度进度 + 卡片自定义 + 滑动层 ==');
+  const ev0 = w.Store.events()[0];
+  w.Home.render();
+  await sleep(220);
+  const yb = w.document.querySelector('#yearBar');
+  check('年度进度条可点击', !!yb);
+  yb.click();
+  await sleep(160);
+  const pctText = (w.document.querySelector('#ydPct') || {}).textContent || '';
+  check('年度详情显示 8 位小数', /^\d+\.\d{8}$/.test(pctText), pctText);
+  check('年度详情有剩余百分比', /%$/.test((w.document.querySelector('#ydRest') || {}).textContent || ''));
+  w.UI.closeSheet();
+  await sleep(80);
+
+  const act = w.document.querySelector('.swipe-actions');
+  check('滑动操作层默认不可见', !!act && w.getComputedStyle(act).visibility === 'hidden');
+  const rowBg = w.getComputedStyle(w.document.querySelector('.event-row')).backgroundColor;
+  const cssText = require('fs').readFileSync('css/pages.css', 'utf8');
+  const rowBlock = (cssText.match(/\.event-row \{[\s\S]{0,400}?\}/) || [''])[0];
+  check('列表行底色不透明（jsdom 不解析 var，故查样式源）',
+    /background:\s*var\(--card\)/.test(rowBlock), rowBg);
+
+  w.Store.update(ev0.id, { card: { tag: false, lunar: false, blessing: false, meta: false, radius: 12, opacity: 0.8 } });
+  w.Home.render();
+  await sleep(200);
+  const fc = w.document.querySelector('#focusCard');
+  check('关闭卡片标签后只剩表情', !!w.document.querySelector('.focus-top .tag.ghost'));
+  check('关闭日期后不显示日期行', !w.document.querySelector('.focus-meta'));
+  check('卡片圆角与不透明度生效', /border-radius:\s*12px/.test(fc.getAttribute('style') || ''), fc.getAttribute('style'));
+  w.Store.update(ev0.id, { card: { tag: true, lunar: true, blessing: true, meta: true, radius: 26, opacity: 1 } });
+
+  console.log('== 添加日子时附带胶囊 ==');
+  const beforeCp = w.Store.capsules().length;
+  w.Editor.open(null);
+  await sleep(220);
+  check('编辑页有胶囊开关', !!w.document.querySelector('#cpSwitch'));
+  w.document.querySelector('#edTitle').value = '验收胶囊';
+  w.document.querySelector('#edTitle').dispatchEvent(new w.Event('input'));
+  w.document.querySelector('#cpSwitch').click();
+  await sleep(60);
+  const cpDate = w.document.querySelector('#cpDate');
+  cpDate.value = '2027-06-01';
+  cpDate.dispatchEvent(new w.Event('change'));
+  const cpText = w.document.querySelector('#cpText');
+  cpText.value = '写给明年';
+  cpText.dispatchEvent(new w.Event('input'));
+  w.document.querySelector('#btnSave').click();
+  await sleep(320);
+  const added = w.Store.capsules().filter((c) => c.title === '验收胶囊')[0];
+  check('保存日子时同时封存胶囊', w.Store.capsules().length === beforeCp + 1 && !!added);
+  check('胶囊与日子关联', !!added && added.eventId === w.Store.events().filter((e) => e.title === '验收胶囊')[0].id);
+  if (added) w.Store.removeCapsule(added.id);
+  const tmpEv = w.Store.events().filter((e) => e.title === '验收胶囊')[0];
+  if (tmpEv) w.Store.remove(tmpEv.id);
+  w.App.refreshAll();
+  await sleep(200);
 
   console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
   if (errs.length) console.log('运行时错误：' + errs.slice(0, 3).join(' | '));

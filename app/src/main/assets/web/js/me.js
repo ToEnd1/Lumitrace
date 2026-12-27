@@ -568,11 +568,14 @@
       }
       var ev = events[0], inf = Calc.info(ev);
       var label = inf.isToday ? '今天' : (inf.isPast ? '已经' : '还有');
+      var accentHex = ['', '#D98878', '#6FA7B8', '#7FA88F'][parseInt(cfg.accent, 10) || 0] || '';
       return '<div class="wg-live wg-live-' + UI.esc(style) + '">' +
         '<div class="wg-live-emoji">' + UI.esc(ev.emoji || '✨') + '</div>' +
-        '<div class="wg-live-num">' + inf.absDays + '<span>天</span></div>' +
+        '<div class="wg-live-num"' + (accentHex ? ' style="color:' + accentHex + '"' : '') + '>' +
+        inf.absDays + '<span>天</span></div>' +
         '<div class="wg-live-meta"><b>' + label + ' · ' + UI.esc(ev.title || '未命名') + '</b>' +
-        '<small>' + UI.esc(Calc.fmtCN(inf.target) + ' ' + Calc.weekdayShort(inf.target)) + '</small></div></div>';
+        (cfg.sub === false ? '' : '<small>' + UI.esc(Calc.fmtCN(inf.target) + ' ' + Calc.weekdayShort(inf.target)) + '</small>') +
+        '</div></div>';
     }
 
     var styles = [
@@ -585,13 +588,27 @@
       ['liquid_dark', '暗夜玻璃', 'linear-gradient(150deg,#334258,#111828)', '◐'],
       ['list', '列表', 'linear-gradient(150deg,#FFFFFF,#F5F0FB)', '≡']
     ];
-    var grid = styles.map(function (s) {
+    // 只展示系统真正注册成功的样式，避免某些 ROM 丢掉 provider 后点了没反应
+    var installed = Native2.installedStyles ? Native2.installedStyles() : [];
+    var shown = (installed && installed.length)
+      ? styles.filter(function (s, i) { return installed.indexOf(i) >= 0; })
+      : styles;
+    var grid = shown.map(function (s) {
       return '<button class="wg-item ' + (cfg.style === s[0] ? 'on' : '') + '" data-style="' + s[0] + '">' +
         '<div class="wg-thumb" style="background:' + s[2] + '">' + s[3] + '</div>' +
         '<div class="wg-name">' + s[1] + '</div></button>';
     }).join('');
+    var canPin = Native2.canPinWidget ? Native2.canPinWidget() : false;
+    var tip = Native2.launcherTip ? Native2.launcherTip() : { name: '当前桌面', path: '桌面长按空白处 → 小组件 → 找到「溯流光」' };
     var breaths = [['quiet', '静谧'], ['light', '轻微'], ['obvious', '明显']].map(function (b) {
       return '<button class="remind-day ' + (cfg.breathe === b[0] ? 'on' : '') + '" data-breathe="' + b[0] + '">' + b[1] + '</button>';
+    }).join('');
+    var defSub = cfg.sub !== false;
+    var defChrono = cfg.chrono !== false;
+    var defAccent = parseInt(cfg.accent, 10) || 0;
+    var accentHTML = [[0, '自动', ''], [1, '', '#D98878'], [2, '', '#6FA7B8'], [3, '', '#7FA88F']].map(function (a) {
+      return '<button class="accent-dot' + (defAccent === a[0] ? ' on' : '') + '" data-accent="' + a[0] + '"' +
+        (a[2] ? ' style="background:' + a[2] + '"' : '') + ' aria-label="强调色 ' + (a[1] || a[0]) + '">' + a[1] + '</button>';
     }).join('');
 
     UI.openSheet(
@@ -605,9 +622,23 @@
       '<div class="cap" style="margin-top:16px">' + icon('heart', 14) + '呼吸感</div>' +
       '<div class="remind-days">' + breaths + '</div>' +
       '<div class="wheel-hint" id="wgHint"></div>' +
-      '<button class="btn btn-pri w100" id="wgPin" style="margin-top:16px">' + icon('plus', 16) + '添加所选样式到桌面</button>' +
-      '<div class="wheel-hint" style="margin-top:10px">也可以在日子的详情页点「⋯」直接添加当前日子。' +
-      '若系统桌面不支持，可长按桌面空白处 → 小组件 → 找到「溯流光」。秒表由系统刷新，不额外耗电。</div>' +
+      '<div class="cap" style="margin-top:16px">' + icon('sliders', 14) + '显示内容</div>' +
+      '<div class="setting-group" style="margin-top:8px">' +
+      '<div class="setting-row"><div class="ico">' + icon('calendar', 16) + '</div>' +
+      '<div class="label">日期与农历</div><div class="switch' + (defSub ? ' on' : '') + '" id="wgSub"></div></div>' +
+      '<div class="setting-row"><div class="ico">' + icon('sort', 16) + '</div>' +
+      '<div class="label">今天剩余时间</div><div class="switch' + (defChrono ? ' on' : '') + '" id="wgChrono"></div></div>' +
+      '<div class="setting-row"><div class="label">强调色</div>' + accentHTML + '</div>' +
+      '</div>' +
+      '<div class="wheel-hint" style="margin-top:8px">作用于还没单独设置过的小组件；桌面上长按某个组件，还能给它单独设。</div>' +
+      '</div>' +
+      '<button class="btn btn-pri w100" id="wgPin" style="margin-top:16px">' + icon(canPin ? 'plus' : 'info', 16) +
+      (canPin ? '添加所选样式到桌面' : '查看添加步骤') + '</button>' +
+      '<div class="wheel-hint" style="margin-top:10px">' +
+      (canPin
+        ? '也可以在其他日子的详情页点「⋯」直接添加那一个日子。秒表由系统刷新，不额外耗电。'
+        : '当前是' + UI.esc(tip.name) + '：' + UI.esc(tip.path) + '。秒表由系统刷新，不额外耗电。') +
+      '</div>' +
       '</div>',
       function (sheet) {
         $('#wgClose', sheet).onclick = UI.closeSheet;
@@ -617,8 +648,37 @@
           $('#wgHint', sheet).textContent = txt;
         }
         hint();
+        // 显示内容：写进设置后随下一次推送生效，没单独设置过的小组件都会跟着变
+        function paintPreview() {
+          var live = $('#wgLive', sheet);
+          if (live) live.innerHTML = previewHTML(Store.settings().widget.style);
+        }
+        function setDef(key, val) {
+          Store.setSetting('widget.' + key, val);
+          if (Native2.pushWidget) Native2.pushWidget();
+          paintPreview();
+        }
+        $('#wgSub', sheet).onclick = function () {
+          var v = Store.settings().widget.sub === false;
+          setDef('sub', v);
+          this.classList.toggle('on', v);
+        };
+        $('#wgChrono', sheet).onclick = function () {
+          var v = Store.settings().widget.chrono === false;
+          setDef('chrono', v);
+          this.classList.toggle('on', v);
+        };
+        Array.prototype.forEach.call(sheet.querySelectorAll('[data-accent]'), function (b) {
+          b.onclick = function () {
+            var v = parseInt(b.getAttribute('data-accent'), 10) || 0;
+            setDef('accent', v);
+            Array.prototype.forEach.call(sheet.querySelectorAll('[data-accent]'), function (x) {
+              x.classList.toggle('on', x === b);
+            });
+          };
+        });
         $('#wgPin', sheet).onclick = function () {
-          if (Native2.pinWidget(Store.settings().widget.style, '')) UI.closeSheet();
+          Native2.pinWidget(Store.settings().widget.style, '');
         };
         Array.prototype.forEach.call(sheet.querySelectorAll('[data-style]'), function (b) {
           b.onclick = function () {

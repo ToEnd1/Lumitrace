@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""生成应用图标、通知小图标与启动背景。"""
+"""生成应用图标、通知小图标与启动背景。
+
+自适应图标的前景只保留中心 66% 直径的安全区内容，
+所以所有元素都收在半径 0.31S 的圆里，避免被圆形 / 圆角遮罩切到。
+"""
 import os
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = "/workspace/app/src/main/res"
 S = 1024
@@ -53,15 +57,34 @@ def make_icon(transparent=False, pad=0.0):
     img = gradient(S, (255, 205, 190), (150, 205, 232)) if not transparent else Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     k = 1 - pad
+
+    # 一道绕着星星的光弧：呼应「溯流光」
+    d.arc([S * (0.5 - 0.31 * k), S * (0.5 - 0.31 * k), S * (0.5 + 0.31 * k), S * (0.5 + 0.31 * k)],
+          start=-146, end=118, width=max(1, int(S * 0.026 * k)), fill=(255, 255, 255, 118))
+
+    # 先铺一层柔和阴影，浅色背景上的白云才有轮廓
+    cx, cy, cw = int(S * 0.5), int(S * 0.655), int(S * 0.50 * k)
+    sh = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
+    cloud(sd, cx, cy + int(S * 0.014), cw, (86, 116, 132, 68))
+    star(sd, int(S * 0.635), int(S * 0.358), int(S * 0.155 * k), (150, 130, 80, 60))
+    sh = sh.filter(ImageFilter.GaussianBlur(S * 0.014))
+    if transparent:
+        img.alpha_composite(sh)
+    else:
+        img = Image.alpha_composite(img, sh)
+        d = ImageDraw.Draw(img)
+
     # 云朵
-    cloud(d, int(S * 0.40), int(S * 0.66), int(S * 0.52 * k), (255, 255, 255, 255))
-    # 奶油星星
-    star(d, int(S * 0.655), int(S * 0.33), int(S * 0.20 * k), (249, 231, 159, 255))
+    cloud(d, cx, cy, cw, (255, 255, 255, 255))
+    # 奶油星星，压在云朵右上
+    star(d, int(S * 0.635), int(S * 0.345), int(S * 0.155 * k), (249, 231, 159, 255))
     # 蜜桃爱心
-    heart(d, int(S * 0.775), int(S * 0.585), int(S * 0.055 * k), (255, 154, 162, 255))
+    heart(d, int(S * 0.685), int(S * 0.60), int(S * 0.050 * k), (255, 154, 162, 255))
     # 小圆点装饰
-    d.ellipse([S * 0.19, S * 0.26, S * 0.245, S * 0.315], fill=(255, 255, 255, 150))
-    d.ellipse([S * 0.30, S * 0.18, S * 0.335, S * 0.215], fill=(255, 255, 255, 110))
+    d.ellipse([S * 0.335, S * 0.325, S * 0.378, S * 0.368], fill=(255, 255, 255, 165))
+    d.ellipse([S * 0.395, S * 0.248, S * 0.423, S * 0.276], fill=(255, 255, 255, 120))
+
     if not transparent:
         mask = Image.new("L", (S, S), 0)
         ImageDraw.Draw(mask).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.22), fill=255)
@@ -80,7 +103,7 @@ for name, size in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96
                    ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]:
     save(icon, f"{name}/ic_launcher.png", size)
 
-fg = make_icon(transparent=True, pad=0.18)
+fg = make_icon(transparent=True, pad=0.0)
 save(fg, "drawable-nodpi/ic_launcher_fg.png", 432)
 save(fg, "drawable-nodpi/ic_launcher_fg_large.png", 640)
 

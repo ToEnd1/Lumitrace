@@ -52,13 +52,23 @@
     sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/>',
     sparkle: '<path d="M12 4l1.8 4.6L18.4 10l-4.6 1.4L12 16l-1.8-4.6L5.6 10l4.6-1.4z"/><path d="M17.6 15.4l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
     tag: '<path d="M4.6 11.4V5.6a1 1 0 0 1 1-1h5.8L20 13.2a1.4 1.4 0 0 1 0 2l-4.8 4.8a1.4 1.4 0 0 1-2 0z"/><circle cx="8.6" cy="8.6" r="1.2" fill="currentColor" stroke="none"/>',
-    sort: '<path d="M7 4.6v14.8M4 16.4l3 3 3-3"/><path d="M14 6h6M14 10.6h6M14 15.2h4"/>'
+    sort: '<path d="M7 4.6v14.8M4 16.4l3 3 3-3"/><path d="M14 6h6M14 10.6h6M14 15.2h4"/>',
+    calendar: '<rect x="4" y="5.6" width="16" height="14.4" rx="3"/><path d="M4 9.6h16M8.6 3.8v3.2M15.4 3.8v3.2"/>',
+    mail: '<rect x="3.4" y="6.2" width="17.2" height="11.6" rx="2.8"/><path d="M4.4 7.6 12 13.2l7.6-5.6"/>',
+    grid: '<rect x="4" y="4" width="6.6" height="6.6" rx="2"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="2"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="2"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="2"/>',
+    sliders: '<path d="M5 7.6h14M5 16.4h14"/><circle cx="9.4" cy="7.6" r="2.2" fill="var(--card)"/><circle cx="15" cy="16.4" r="2.2" fill="var(--card)"/>'
   };
 
   function icon(name, size, cls) {
-    var p = P[name] || '';
+    var p = P[name];
+    if (!p) {
+      // 名字写错时不要再渲染空 SVG（那会让按钮只剩文字、布局塌掉）
+      try { console.warn('[icon] 未定义图标：' + name); } catch (e) { }
+      p = '<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>';
+    }
     return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" width="' + (size || 20) + '" height="' + (size || 20) +
-      '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+      '" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ' +
+      'aria-hidden="true" focusable="false">' + p + '</svg>';
   }
 
   /* ---------- 提示 ---------- */
