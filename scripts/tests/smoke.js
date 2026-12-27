@@ -214,6 +214,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('列表行底色不透明（jsdom 不解析 var，故查样式源）',
     /background:\s*var\(--card\)/.test(rowBlock), rowBg);
 
+  console.log('== 秒针闪烁 / 抽屉闪一下 ==');
+  const cssPages = require('fs').readFileSync('css/pages.css', 'utf8');
+  const coreJs = require('fs').readFileSync('js/core.js', 'utf8');
+  const blockOf = (sel) => (cssPages.match(new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{[\\s\\S]{0,420}?\\}')) || [''])[0];
+  check('详情返回/更多按钮不再用毛玻璃',
+    !/backdrop-filter/.test(blockOf('.detail-back')) && !/backdrop-filter/.test(blockOf('.detail-more')));
+  check('详情标签与胶囊不再用毛玻璃', !/backdrop-filter/.test(blockOf('.hero-pills .hp')));
+  check('秒表行独立成绘制区', /contain:\s*layout paint/.test(blockOf('.precise-line')));
+  check('秒表只在显示状态变化时写 style', /hiddenUnit\[u\.k\] !== hide/.test(coreJs));
+  check('抽屉打开前先强制一次布局', /void mask\.offsetHeight/.test(coreJs));
+
   w.Store.update(ev0.id, { card: { tag: false, lunar: false, blessing: false, meta: false, radius: 12, opacity: 0.8 } });
   w.Home.render();
   await sleep(200);

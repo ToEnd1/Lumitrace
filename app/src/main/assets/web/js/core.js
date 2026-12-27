@@ -141,6 +141,8 @@
   function openSheet(html, onMount) {
     var mask = $('#sheetMask');
     $('#sheet').innerHTML = html;
+    // 先让浏览器算一遍「收起」状态，遮罩才会从底部滑上来；否则同一帧加 show 会直接闪出来
+    void mask.offsetHeight;
     mask.classList.add('show');
     sheetOpenCb = onMount || null;
     if (sheetOpenCb) setTimeout(function () { sheetOpenCb($('#sheet')); }, 60);
@@ -270,6 +272,7 @@
     var curB = el.querySelector('.clk-cur');
     var fill = el.querySelector('.clk-fill');
     var lastSec = -1, lastSText = null, raf = 0, timer = 0, stopped = false;
+    var hiddenUnit = {};
     var pastNotified = t < Date.now();
 
     function rollSec(text) {
@@ -297,8 +300,13 @@
         var u = CLOCK_UNITS[i], node = nodes[u.k];
         if (!node) continue;
         var v = p[u.k] || 0;
-        if ((u.k === 'y' || u.k === 'm') && v === 0) { node.style.display = 'none'; continue; }
-        node.style.display = '';
+        // 只在状态真的变了才写 style，否则每秒都会触发一次整页样式重算
+        var hide = (u.k === 'y' || u.k === 'm') && v === 0;
+        if (hiddenUnit[u.k] !== hide) {
+          hiddenUnit[u.k] = hide;
+          node.style.display = hide ? 'none' : '';
+        }
+        if (hide) continue;
         var s = u.pad ? C.pad(v) : String(v);
         if (u.k === 's') { rollSec(s); continue; }
         if (texts[u.k] !== s) { node.querySelector('b').textContent = s; texts[u.k] = s; }
@@ -312,6 +320,7 @@
     function frame() {
       if (stopped) return;
       if (!document.body.contains(el)) { stopped = true; return; }
+      if (document.hidden) { raf = requestAnimationFrame(frame); return; }
       var now = new Date();
       var prog = 1 - (Math.abs(t - now.getTime()) % 1000) / 1000;
       if (fill) fill.style.transform = 'scaleX(' + prog.toFixed(3) + ')';

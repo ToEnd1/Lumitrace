@@ -39,7 +39,7 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   position: relative;
   z-index: 2;
 }
-.focus-top .tag { background: rgba(255, 255, 255, 0.66); color: #6D6A66; backdrop-filter: blur(4px); }
+.focus-top .tag { background: rgba(255, 255, 255, 0.72); color: #6D6A66; }
 .focus-top .spacer { flex: 1; }
 .focus-top .mode-btn {
   height: 26px;
@@ -507,6 +507,8 @@ html[data-theme="dark"] .profile-card { background: linear-gradient(145deg, #3A2
   background: linear-gradient(150deg, #EAF7FC, #CBE7F3);
   color: var(--ink);
   transition: background 0.4s;
+  /* 下方秒表每秒都在重绘，把这一块单独成层，别让它跟着一起闪 */
+  transform: translateZ(0);
 }
 html[data-theme="dark"] .detail-hero { color: #3D3A3C; }
 .detail-hero.u-apricot { background: linear-gradient(150deg, #FFF8EE, #FFE1C4); }
@@ -525,8 +527,6 @@ html[data-theme="dark"] .detail-hero { color: #3D3A3C; }
   inset: 0;
   z-index: 1;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.42) 55%, rgba(255, 255, 255, 0.82) 100%);
-  -webkit-backdrop-filter: blur(1px);
-  backdrop-filter: blur(1px);
 }
 .detail-hero > * { position: relative; z-index: 2; }
 .detail-back {
@@ -540,9 +540,7 @@ html[data-theme="dark"] .detail-hero { color: #3D3A3C; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.86);
   color: #5D5D5D;
   box-shadow: var(--shadow-sm);
 }
@@ -557,9 +555,7 @@ html[data-theme="dark"] .detail-hero { color: #3D3A3C; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.86);
   color: #5D5D5D;
   box-shadow: var(--shadow-sm);
 }
@@ -612,6 +608,8 @@ html[data-theme="dark"] .detail-hero { color: #3D3A3C; }
   letter-spacing: 0.01em;
   min-height: 1.5em;
   padding-bottom: 10px;
+  /* 秒数每秒都在变，把它圈成独立绘制区，别让整页（含毛玻璃）跟着重绘 */
+  contain: layout paint;
 }
 .precise-line em { font-style: normal; font-size: 0.62rem; color: var(--ink-2); font-weight: 400; }
 .precise-line b { font-weight: 800; display: inline-block; }
@@ -1935,11 +1933,9 @@ html[data-theme="dark"] .cat-card .pin { color: var(--peach); }
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.72);
   color: #5E5A57;
   font-size: 0.65rem;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
 }
 .hero-pills .hp[style]::before {
   content: '';
@@ -1948,7 +1944,7 @@ html[data-theme="dark"] .cat-card .pin { color: var(--peach); }
   border-radius: 50%;
   background: var(--hp, #FFB5A7);
 }
-.hero-pills .hp-soft { background: rgba(255, 255, 255, 0.36); color: #6D6A66; }
+.hero-pills .hp-soft { background: rgba(255, 255, 255, 0.58); color: #6D6A66; }
 
 .detail-card.d-sec { padding: 15px 16px 13px; }
 .d-sec-head {
