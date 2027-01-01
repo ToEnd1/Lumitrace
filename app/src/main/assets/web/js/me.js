@@ -26,9 +26,6 @@
     if (!wrap) return;
     var st = Store.settings();
     var stats = Store.stats();
-    var themeName = { light: '浅色', dark: '深色', auto: '自动' }[st.theme] || '浅色';
-    var fontName = st.font === 'round' ? '圆体' : '系统';
-    var sizeName = { sm: '小', md: '中', lg: '大' }[st.fontSize] || '中';
     var avatar = st.profile.avatar || '🐰';
     var avatarSrc = w.ImgDB && w.ImgDB.isKey(avatar)
       ? w.ImgDB.url(avatar)
@@ -40,12 +37,9 @@
       : esc(avatar);
 
     wrap.innerHTML =
-      '<div class="page-head"><div><div class="hello">我的</div>' +
-      '<div class="sub">把小日子都收好</div></div>' +
-      '<div class="deco-emoji">🐰</div></div>' +
+      '<div class="page-head"><div><div class="hello">我的</div></div></div>' +
 
       '<div class="profile-card">' +
-      '<div class="deco">' + icon('cloud', 92) + '</div>' +
       '<div class="profile-main">' +
       '<div class="avatar" id="meAvatar">' + avatarHTML + '</div>' +
       '<div class="grow">' +
@@ -53,67 +47,47 @@
       '<div class="profile-sign" id="meSign">' + esc(st.profile.sign || '记录每一个重要的日子') + '</div>' +
       '</div>' +
       '</div>' +
-      '<div class="profile-stats">' +
-      '<div><div class="n">' + stats.total + '</div><div class="k">个日子</div></div>' +
-      '<div><div class="n">' + activeN + '</div><div class="k">进行中</div></div>' +
-      '<div><div class="n">' + capsuleN + '</div><div class="k">时间胶囊</div></div>' +
-      '</div>' +
+      '<div class="profile-line">' + stats.total + ' 个日子 · ' + activeN + ' 进行中 · ' + capsuleN + ' 个胶囊</div>' +
       '</div>' +
 
-      '<div class="setting-group"><div class="group-cap">数据管理</div>' +
-      row('download', '数据备份', '导出 JSON', 'mBackup') +
-      row('upload', '数据恢复', '导入 JSON', 'mRestore') +
-      row('refresh', '自动备份', '最近 3 份快照', 'mAutoBak') +
+      '<div class="setting-group"><div class="group-cap">记录</div>' +
+      row('download', '数据备份', '', 'mBackup') +
+      row('upload', '数据恢复', '', 'mRestore') +
+      row('refresh', '自动备份', '', 'mAutoBak') +
       row('archive', '已归档', stats.archived + ' 个', 'mArchive') +
       '</div>' +
 
-      '<div class="setting-group"><div class="group-cap">工具</div>' +
-      row('msg', '时间胶囊', '写给未来的信', 'mCapsule') +
-      row('star', '节日与节气', '离线节日库', 'mFestival') +
-      row('sparkle', '我的日子', '热力图 / 分布', 'mStats') +
-      row('star', '年度回顾', '这一年 · 长图', 'mReview') +
-      row('calc', '日期计算器', '两个日期间隔', 'mDateCalc') +
-      row('moon', '农历公历转换', '1901-2049', 'mLunar') +
-      '</div>' +
-
-      '<div class="setting-group"><div class="group-cap">个性化</div>' +
-      row('sun', '主题', themeName, 'mTheme') +
-      row('font', '字体', fontName, 'mFont') +
-      row('sparkle', '字号', sizeName, 'mSize') +
-      row('sun', '首页皮肤', (w.Skin ? w.Skin.current().name : '跟随今天'), 'mSkin') +
-      '<div class="setting-row" id="mAnim">' +
-      '<div class="ico">' + icon('heart', 16) + '</div>' +
-      '<div class="label">动画效果</div>' +
-      '<div class="switch ' + (st.anim ? 'on' : '') + '" id="animSwitch"></div>' +
-      '</div>' +
-      '</div>' +
-
-      '<div class="setting-group"><div class="group-cap">设置</div>' +
+      '<div class="setting-group"><div class="group-cap">偏好</div>' +
+      row('grid', '外观', appearanceSummary(), 'mUi') +
       row('bell', '通知提醒', st.notify.on ? '已开启' : '已关闭', 'mNotify') +
       row('cloud', '桌面小组件', ({ minimal: '极简', cute: '可爱', progress: '进度', journal: '手账', glass: '毛玻璃', liquid: '液态玻璃', liquid_dark: '暗夜玻璃', list: '列表' }[st.widget && st.widget.style] || '极简'), 'mWidget') +
-      row('info', '权限与保活', '让提醒准时到达', 'mPerm') +
       row('lock', '隐私保护', st.lock.enabled ? '已开启密码锁' : '未开启', 'mPrivacy') +
-      row('refresh', '检查更新', '当前 ' + versionText(), 'mUpdate') +
-      row('info', '关于应用', versionText(), 'mAbout') +
-      row('msg', '意见反馈', 'GitHub Issues', 'mFeedback') +
       '</div>' +
-      '<div style="text-align:center;font-size:.68rem;color:var(--ink-3);padding:6px 0 18px">' +
-      '数据只存在本机 · 仅在检查更新时联网' +
+
+      '<div class="setting-group">' +
+      row('grid', '工具与关于', '', 'mMore') +
       '</div>';
 
     bind();
   }
 
   function bind() {
-    $('#meAvatar').onclick = pickAvatar;
-    $('#meName').onclick = function () {
+    // 有些入口已经收进「工具与关于」二级页，这里的 id 取不到时给个哑元素，别抛错
+    var blank = {
+      onclick: null, style: {}, textContent: '',
+      classList: { add: function () { }, remove: function () { }, toggle: function () { } },
+      setAttribute: function () { }
+    };
+    var $q = function (sel) { return $(sel) || blank; };
+    $q('#meAvatar').onclick = pickAvatar;
+    $q('#meName').onclick = function () {
       UI.inputBox({ title: '修改昵称', value: Store.settings().profile.name, maxlength: 12 }).then(function (v) {
         if (v === null) return;
         Store.setSetting('profile.name', v || '小可爱');
         render();
       });
     };
-    $('#meSign').onclick = function () {
+    $q('#meSign').onclick = function () {
       UI.inputBox({ title: '修改签名', value: Store.settings().profile.sign, maxlength: 30 }).then(function (v) {
         if (v === null) return;
         Store.setSetting('profile.sign', v || '记录每一个重要的日子');
@@ -121,37 +95,29 @@
       });
     };
 
-    $('#mBackup').onclick = doBackup;
-    $('#mRestore').onclick = doRestore;
-    $('#mArchive').onclick = openArchive;
+    $q('#mBackup').onclick = doBackup;
+    $q('#mRestore').onclick = doRestore;
+    $q('#mArchive').onclick = openArchive;
 
-    $('#mCapsule').onclick = function () { w.Capsule.openList(); };
-    $('#mFestival').onclick = function () { w.Festival.open(); };
-    $('#mStats').onclick = function () { w.Stats.open(); };
-    $('#mReview').onclick = function () { if (w.Review) w.Review.open(); };
-    $('#mWidget').onclick = openWidgetSheet;
-    $('#mPerm').onclick = function () { w.Permissions.open(); };
-    $('#mAutoBak').onclick = openAutoBackup;
-    $('#mDateCalc').onclick = function () { Tools.dateCalc(); };
-    $('#mLunar').onclick = function () { Tools.lunarConvert(); };
+    $q('#mCapsule').onclick = function () { w.Capsule.openList(); };
+    $q('#mFestival').onclick = function () { w.Festival.open(); };
+    $q('#mStats').onclick = function () { w.Stats.open(); };
+    $q('#mReview').onclick = function () { if (w.Review) w.Review.open(); };
+    $q('#mWidget').onclick = openWidgetSheet;
+    $q('#mPerm').onclick = function () { w.Permissions.open(); };
+    $q('#mAutoBak').onclick = openAutoBackup;
+    $q('#mMore').onclick = openMore;
+    $q('#mDateCalc').onclick = function () { Tools.dateCalc(); };
+    $q('#mLunar').onclick = function () { Tools.lunarConvert(); };
 
-    $('#mTheme').onclick = pickTheme;
-    $('#mFont').onclick = pickFont;
-    $('#mSize').onclick = pickSize;
-    $('#mSkin').onclick = function () { if (w.Skin) w.Skin.picker(); };
-    $('#animSwitch').onclick = function () {
-      var v = !Store.settings().anim;
-      Store.setSetting('anim', v);
-      App.applyPrefs();
-      render();
-      UI.toast(v ? '动画已开启' : '动画已关闭');
-    };
+    $q('#mUi').onclick = openAppearance;
+    $q('#mSkin').onclick = function () { if (w.Skin) w.Skin.picker(); };
 
-    $('#mNotify').onclick = openNotify;
-    $('#mPrivacy').onclick = openPrivacy;
-    $('#mAbout').onclick = openAbout;
-    $('#mUpdate').onclick = function () { if (w.__checkUpdate) w.__checkUpdate(); };
-    $('#mFeedback').onclick = feedback;
+    $q('#mNotify').onclick = openNotify;
+    $q('#mPrivacy').onclick = openPrivacy;
+    $q('#mAbout').onclick = openAbout;
+    $q('#mUpdate').onclick = function () { if (w.__checkUpdate) w.__checkUpdate(); };
+    $q('#mFeedback').onclick = feedback;
   }
 
   /* ---------- 头像 ---------- */
@@ -250,12 +216,9 @@
 
   /* ---------- 已归档 ---------- */
   function openArchive() {
-    var list = Store.events().filter(function (e) { return e.archived; });
-    var html = '<div class="screen-head">' +
-      '<button class="icon-btn plain" id="arBack">' + icon('back', 20) + '</button>' +
-      '<div class="title">已归档</div></div>' +
-      '<div style="padding:0 16px calc(20px + var(--safe-b))">' +
-      (list.length ? list.map(function (ev) {
+    function listHTML() {
+      var list = Store.events().filter(function (e) { return e.archived; });
+      return list.length ? list.map(function (ev) {
         var cat = Store.catById(ev.cat);
         var inf = Calc.info(ev);
         return '<div class="card tight" style="margin-bottom:10px;display:flex;align-items:center;gap:12px">' +
@@ -266,20 +229,19 @@
           '<button class="btn btn-sm btn-soft" data-restore="' + esc(ev.id) + '">恢复</button>' +
           '<button class="btn btn-sm btn-ghost" data-del="' + esc(ev.id) + '">删除</button>' +
           '</div>';
-      }).join('') : '<div class="empty"><div class="emo">📦</div><div class="txt">还没有归档的日子<br>在详情页「更多」里可以归档</div></div>') +
-      '</div>';
+      }).join('') : '<div class="empty"><div class="emo">📦</div><div class="txt">还没有归档的日子<br>在详情页「更多」里可以归档</div></div>';
+    }
 
-    var s = UI.openScreen(html, function (root) {
+    function paint(root) {
+      root.querySelector('#arBody').innerHTML = listHTML();
       $('#arBack', root).onclick = function () { UI.closeScreen(root); };
       $$('[data-restore]', root).forEach(function (b) {
         b.onclick = function () {
-          var ev = Store.toggleArchive(b.getAttribute('data-restore'));
+          Store.toggleArchive(b.getAttribute('data-restore'));
           var back = Store.get(b.getAttribute('data-restore'));
           if (back) Native2.syncEvent(back);
           App.refreshAll();
-          UI.closeScreen(root);
-          openArchive();
-          render();
+          paint(root);
           UI.toast('已恢复到首页');
         };
       });
@@ -287,71 +249,98 @@
         b.onclick = function () {
           var id = b.getAttribute('data-del');
           UI.confirm({ title: '彻底删除？', text: '删除后无法恢复。', ok: '删除', danger: true }).then(function (ok) {
-            if (!ok) return;
+            if (!ok || root.__closed) return;
             var ev = Store.get(id);
             if (ev) Native2.clearEvent(ev);
             Store.remove(id);
             App.refreshAll();
-            UI.closeScreen(root);
-            openArchive();
-            render();
+            paint(root);
           });
         };
       });
-    });
+    }
+
+    UI.openScreen(
+      '<div class="screen-head">' +
+      '<button class="icon-btn plain" id="arBack">' + icon('back', 20) + '</button>' +
+      '<div class="title">已归档</div></div>' +
+      '<div id="arBody" style="padding:0 16px calc(20px + var(--safe-b))"></div>',
+      paint
+    );
   }
 
   /* ---------- 个性化 ---------- */
-  function pickTheme() {
-    var cur = Store.settings().theme;
-    var opts = [['light', '浅色', '奶油白背景，明亮温暖'], ['dark', '深色', '夜间护眼'], ['auto', '自动', '跟随系统']];
-    sheetPick('主题', opts, cur, function (v) {
-      Store.setSetting('theme', v);
-      App.applyPrefs();
-      render();
-    });
+  /* 外观：界面模式 / 主题 / 字号 / 动画，收进一个抽屉，设置页只留一行 */
+  function appearanceSummary() {
+    var st = Store.settings();
+    var ui = st.ui === 'simple' ? '简洁' : '默认';
+    var theme = { light: '浅色', dark: '深色', auto: '自动' }[st.theme] || '浅色';
+    var size = { sm: '小', md: '中', lg: '大' }[st.fontSize] || '中';
+    return ui + ' · ' + theme + ' · ' + size;
   }
 
-  function pickFont() {
-    var cur = Store.settings().font;
-    var opts = [['round', '圆体（可爱）', '内置开源圆体，更二次元'], ['system', '系统字体', '清晰稳重，体积更小']];
-    sheetPick('字体', opts, cur, function (v) {
-      Store.setSetting('font', v);
-      App.applyPrefs();
-      render();
-    });
+  function syncAppearanceValue() {
+    var node = $('#mUi .value');
+    if (node) node.textContent = appearanceSummary();
   }
 
-  function pickSize() {
-    var cur = Store.settings().fontSize;
-    var opts = [['sm', '小', '一屏显示更多'], ['md', '中', '默认'], ['lg', '大', '长辈友好']];
-    sheetPick('字号', opts, cur, function (v) {
-      Store.setSetting('fontSize', v);
-      App.applyPrefs();
-      render();
-    });
-  }
-
-  function sheetPick(title, opts, cur, cb) {
+  function openAppearance() {
+    var st = Store.settings();
+    var seg = function (key, opts, cur) {
+      return '<div class="ap-seg" data-k="' + key + '">' + opts.map(function (o) {
+        return '<button class="ap-btn' + (cur === o[0] ? ' on' : '') + '" data-v="' + o[0] + '">' +
+          esc(o[1]) + '</button>';
+      }).join('') + '</div>';
+    };
     UI.openSheet(
-      '<div class="sheet-head"><span class="grabber"></span><span class="title">' + esc(title) + '</span>' +
-      '<button class="icon-btn plain" id="pkClose">' + icon('close', 20) + '</button></div>' +
-      '<div class="sheet-body"><div class="setting-group">' +
-      opts.map(function (o) {
-        return '<div class="setting-row" data-v="' + o[0] + '">' +
-          '<div class="grow"><div style="font-size:.94rem">' + esc(o[1]) + '</div>' +
-          '<div class="tiny muted" style="margin-top:2px">' + esc(o[2]) + '</div></div>' +
-          (cur === o[0] ? '<span style="color:#6FA9C0">' + icon('check', 20) + '</span>' : '') +
-          '</div>';
-      }).join('') + '</div></div>',
+      '<div class="sheet-head"><span class="grabber"></span><span class="title">外观</span>' +
+      '<button class="icon-btn plain" id="apClose">' + icon('close', 20) + '</button></div>' +
+      '<div class="sheet-body">' +
+      '<div class="ap-row"><span class="ap-k">界面模式</span>' +
+      seg('ui', [['story', '默认'], ['simple', '简洁']], st.ui === 'simple' ? 'simple' : 'story') + '</div>' +
+      '<div class="ap-row"><span class="ap-k">主题</span>' +
+      seg('theme', [['light', '浅色'], ['dark', '深色'], ['auto', '自动']], st.theme) + '</div>' +
+      '<div class="ap-row"><span class="ap-k">字号</span>' +
+      seg('size', [['sm', '小'], ['md', '中'], ['lg', '大']], st.fontSize) + '</div>' +
+      '<div class="ap-row"><span class="ap-k">字体</span>' +
+      seg('font', [['round', '圆体'], ['system', '系统']], st.font) + '</div>' +
+      '<div class="ap-row"><span class="ap-k">动画效果</span>' +
+      '<div class="switch ' + (st.anim ? 'on' : '') + '" id="apAnim"></div></div>' +
+      '</div>',
       function (sheet) {
-        $('#pkClose', sheet).onclick = UI.closeSheet;
-        $$('[data-v]', sheet).forEach(function (r) {
-          r.onclick = function () {
-            cb(r.getAttribute('data-v'));
-            UI.closeSheet();
-          };
+        $('#apClose', sheet).onclick = UI.closeSheet;
+        $$('.ap-seg', sheet).forEach(function (box) {
+          var key = box.getAttribute('data-k');
+          $$('.ap-btn', box).forEach(function (b) {
+            b.onclick = function () {
+              var v = b.getAttribute('data-v');
+              $$('.ap-btn', box).forEach(function (x) { x.classList.remove('on'); });
+              b.classList.add('on');
+              if (key === 'ui') {
+                Store.setSetting('ui', v);
+                App.applyPrefs();
+                App.refreshAll();
+                UI.toast(v === 'simple' ? '已切到简洁模式' : '已切回默认模式');
+              } else if (key === 'theme') {
+                Store.setSetting('theme', v);
+                App.applyPrefs();
+              } else if (key === 'font') {
+                Store.setSetting('font', v);
+                App.applyPrefs();
+              } else {
+                Store.setSetting('fontSize', v);
+                App.applyPrefs();
+              }
+              syncAppearanceValue();
+            };
+          });
         });
+        $('#apAnim', sheet).onclick = function () {
+          var v = !Store.settings().anim;
+          Store.setSetting('anim', v);
+          App.applyPrefs();
+          $('#apAnim', sheet).classList.toggle('on', v);
+        };
       }
     );
   }
@@ -418,7 +407,7 @@
         if (!Native2.canNotify()) { Native2.requestNotify(); UI.toast('请先允许通知'); return; }
         try {
           w.Native.scheduleReminder('test_' + Date.now(), Date.now() + 5000,
-            '溯流光 · 测试提醒', '通知工作正常 ♪', '');
+            '溯流光 · 测试提醒', '通知工作正常', '');
           UI.toast('5 秒后收到测试通知');
         } catch (e) { UI.toast('发送失败'); }
       };
@@ -427,62 +416,58 @@
 
   /* ---------- 隐私锁 ---------- */
   function openPrivacy() {
-    var st = Store.settings();
-    var html = '<div class="screen-head">' +
-      '<button class="icon-btn plain" id="pvBack">' + icon('back', 20) + '</button>' +
-      '<div class="title">隐私保护</div></div>' +
-      '<div style="padding:0 16px calc(20px + var(--safe-b))">' +
-      '<div class="setting-group" style="margin-top:4px">' +
-      '<div class="setting-row">' +
-      '<div class="ico">' + icon('lock', 16) + '</div>' +
-      '<div class="grow"><div style="font-size:.92rem">启动密码锁</div>' +
-      '<div class="tiny muted" style="margin-top:2px">每次进入 App 需要输入 4-6 位数字</div></div>' +
-      '<div class="switch ' + (st.lock.enabled ? 'on' : '') + '" id="pvSwitch"></div>' +
-      '</div>' +
-      '<div class="setting-row ' + (st.lock.enabled ? '' : 'hidden') + '" id="pvChange">' +
-      '<div class="ico">' + icon('edit', 16) + '</div>' +
-      '<div class="label">修改密码</div><div class="chev">' + icon('right', 16) + '</div>' +
-      '</div>' +
-      '<div class="setting-row ' + (st.lock.enabled ? '' : 'hidden') + '" id="pvBio">' +
-      '<div class="ico">' + icon('heart', 16) + '</div>' +
-      '<div class="grow"><div style="font-size:.92rem">指纹 / 面容解锁</div>' +
-      '<div class="tiny muted" style="margin-top:2px">用系统的指纹或锁屏密码快速进入</div></div>' +
-      '<div class="switch ' + (st.lock.bio ? 'on' : '') + '" id="pvBioSwitch"></div>' +
-      '</div>' +
-      '</div>' +
-      '<div class="detail-card" style="box-shadow:none;background:var(--bg-2)">' +
-      '<div style="font-size:.84rem;line-height:1.9;color:var(--ink-2)">' +
-      '· 单个日子也可以设置独立密码（编辑页底部）<br>' +
-      '· 密码只保存在本机 localStorage，不上传任何服务器<br>' +
-      '· 忘记密码只能通过清除 App 数据重置' +
-      '</div></div>' +
-      '</div>';
+    function bodyHTML() {
+      var st = Store.settings();
+      return '<div class="setting-group" style="margin-top:4px">' +
+        '<div class="setting-row">' +
+        '<div class="ico">' + icon('lock', 16) + '</div>' +
+        '<div class="grow"><div style="font-size:.92rem">启动密码锁</div>' +
+        '<div class="tiny muted" style="margin-top:2px">每次进入 App 需要输入 4-6 位数字</div></div>' +
+        '<div class="switch ' + (st.lock.enabled ? 'on' : '') + '" id="pvSwitch"></div>' +
+        '</div>' +
+        '<div class="setting-row ' + (st.lock.enabled ? '' : 'hidden') + '" id="pvChange">' +
+        '<div class="ico">' + icon('edit', 16) + '</div>' +
+        '<div class="label">修改密码</div><div class="chev">' + icon('right', 16) + '</div>' +
+        '</div>' +
+        '<div class="setting-row ' + (st.lock.enabled ? '' : 'hidden') + '" id="pvBio">' +
+        '<div class="ico">' + icon('heart', 16) + '</div>' +
+        '<div class="grow"><div style="font-size:.92rem">指纹 / 面容解锁</div>' +
+        '<div class="tiny muted" style="margin-top:2px">用系统的指纹或锁屏密码快速进入</div></div>' +
+        '<div class="switch ' + (st.lock.bio ? 'on' : '') + '" id="pvBioSwitch"></div>' +
+        '</div>' +
+        '</div>' +
+        '<div class="detail-card" style="box-shadow:none;background:var(--bg-2)">' +
+        '<div style="font-size:.84rem;line-height:1.9;color:var(--ink-2)">' +
+        '· 单个日子也可以设置独立密码（编辑页底部）<br>' +
+        '· 密码只保存在本机 localStorage，不上传任何服务器<br>' +
+        '· 忘记密码只能通过清除 App 数据重置' +
+        '</div></div>';
+    }
 
-    var s = UI.openScreen(html, function (root) {
+    function paint(root) {
+      root.querySelector('#pvBody').innerHTML = bodyHTML();
       $('#pvBack', root).onclick = function () { UI.closeScreen(root); };
       $('#pvSwitch', root).onclick = function () {
         var on = !Store.settings().lock.enabled;
         if (on) {
           UI.inputBox({ title: '设置 4-6 位数字密码', placeholder: '例如 0824', maxlength: 6 }).then(function (v) {
-            if (v === null) return;
+            if (v === null || root.__closed) return;
             if (!/^\d{4,6}$/.test(v)) { UI.toast('请输入 4-6 位数字'); return; }
             Store.setSetting('lock', { enabled: true, pwd: v, bio: !!Store.settings().lock.bio });
-            UI.closeScreen(root);
-            openPrivacy();
+            paint(root);
             render();
             UI.toast('密码锁已开启');
           });
         } else {
           Store.setSetting('lock', { enabled: false, pwd: '', bio: false });
-          UI.closeScreen(root);
-          openPrivacy();
+          paint(root);
           render();
           UI.toast('密码锁已关闭');
         }
       };
       $('#pvChange', root).onclick = function () {
         UI.inputBox({ title: '设置新密码', placeholder: '4-6 位数字', maxlength: 6 }).then(function (v) {
-          if (v === null) return;
+          if (v === null || root.__closed) return;
           if (!/^\d{4,6}$/.test(v)) { UI.toast('请输入 4-6 位数字'); return; }
           Store.setSetting('lock', { enabled: true, pwd: v, bio: !!Store.settings().lock.bio });
           UI.toast('密码已更新');
@@ -500,6 +485,59 @@
         bioSwitch.classList.toggle('on', on);
         UI.toast(on ? '可以用指纹解锁了' : '已关闭指纹解锁');
       };
+    }
+
+    UI.openScreen(
+      '<div class="screen-head">' +
+      '<button class="icon-btn plain" id="pvBack">' + icon('back', 20) + '</button>' +
+      '<div class="title">隐私保护</div></div>' +
+      '<div id="pvBody" style="padding:0 16px calc(20px + var(--safe-b))"></div>',
+      paint
+    );
+  }
+
+  /* ---------- 工具与关于（原来的「工具 / 个性化 / 设置」三组合并到这里） ---------- */
+  function openMore() {
+    var st = Store.settings();
+    var html = '<div class="screen-head">' +
+      '<button class="icon-btn plain" id="mrBack">' + icon('back', 20) + '</button>' +
+      '<div class="title">工具与关于</div></div>' +
+      '<div style="padding:0 16px calc(20px + var(--safe-b))">' +
+      '<div class="setting-group"><div class="group-cap">工具</div>' +
+      row('msg', '时间胶囊', '', 'mrCapsule') +
+      row('star', '节日与节气', '', 'mrFestival') +
+      row('sparkle', '我的日子', '', 'mrStats') +
+      row('star', '年度回顾', '', 'mrReview') +
+      row('star', '今年进度', '', 'mrYear') +
+      row('calc', '日期计算器', '', 'mrDateCalc') +
+      row('moon', '农历公历转换', '', 'mrLunar') +
+      '</div>' +
+      '<div class="setting-group"><div class="group-cap">显示与系统</div>' +
+      row('sun', '首页皮肤', (w.Skin ? w.Skin.current().name : '跟随今天'), 'mrSkin') +
+      row('info', '权限与保活', '', 'mrPerm') +
+      row('refresh', '检查更新', versionText(), 'mrUpdate') +
+      row('info', '关于应用', '', 'mrAbout') +
+      row('msg', '意见反馈', '', 'mrFeedback') +
+      '</div></div>';
+
+    UI.openScreen(html, function (root) {
+      var on = function (id, fn) {
+        var el = root.querySelector('#' + id);
+        if (el) el.onclick = fn;
+      };
+      on('mrBack', function () { UI.closeScreen(root); });
+      on('mrCapsule', function () { w.Capsule.openList(); });
+      on('mrFestival', function () { w.Festival.open(); });
+      on('mrStats', function () { w.Stats.open(); });
+      on('mrReview', function () { if (w.Review) w.Review.open(); });
+      on('mrYear', function () { if (w.Home) w.Home.openYear(); });
+      on('mrDateCalc', function () { Tools.dateCalc(); });
+      on('mrLunar', function () { Tools.lunarConvert(); });
+      on('mrSkin', function () { if (w.Skin) w.Skin.picker(); });
+      on('mrPerm', function () { w.Permissions.open(); });
+      on('mrUpdate', function () { if (w.__checkUpdate) w.__checkUpdate(); });
+      on('mrAbout', openAbout);
+      on('mrFeedback', feedback);
     });
   }
 
@@ -511,8 +549,7 @@
       '<div class="about-hero">' +
       '<div class="logo">★</div>' +
       '<div class="name">溯流光</div>' +
-      '<div class="ver">版本 ' + versionText() + ' · 二次元可爱风</div>' +
-      '<div class="slogan">把每一个重要的日子<br>都温柔地记下来 ♪</div>' +
+      '<div class="ver">版本 ' + versionText() + '</div>' +
       '</div>' +
       '<div style="padding:0 16px calc(20px + var(--safe-b))">' +
       '<div class="setting-group">' +
@@ -530,8 +567,7 @@
       '<div class="label">技术栈</div><div class="value">H5 + Android WebView</div></div>' +
       '</div>' +
       '<div style="text-align:center;font-size:.7rem;color:var(--ink-3);line-height:2">' +
-      '字体：站酷快乐体 / Baloo 2（SIL OFL 开源协议）<br>' +
-      '愿你的每一天都值得期待 ☁️' +
+      '字体：站酷快乐体 / Baloo 2（SIL OFL 开源协议）' +
       '</div></div>';
 
     var s = UI.openScreen(html, function (root) {

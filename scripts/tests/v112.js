@@ -156,8 +156,7 @@ async function main() {
   check('记录最近搜索', rec[0] === '洛天依', JSON.stringify(rec));
 
   console.log('== 5 首页年度进度条 + 运行时兜底 ==');
-  check('首页有年进度条', !!w.document.querySelector('.year-bar'));
-  check('进度条文案', /这一年/.test((w.document.querySelector('.yb-year') || {}).textContent || ''));
+  check('首页不再放年进度条（入口收进我的）', !w.document.querySelector('.year-bar') && !!w.document.querySelector('.focus-card'));
   w.dispatchEvent(new w.ErrorEvent('error', { message: 'boom-test' }));
   await sleep(120);
   check('错误被记录', /boom-test/.test(w.localStorage.getItem('moe_last_error') || ''));

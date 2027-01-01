@@ -12,10 +12,10 @@
   background: linear-gradient(135deg, #F5FAF8 0%, #DCECEF 48%, #F2E2D8 125%);
   border: 1px solid rgba(255, 255, 255, 0.58);
   box-shadow: var(--shadow-lg);
-  transition: transform 0.38s var(--ease-flow), box-shadow 0.38s var(--ease-soft);
+  /* 不再给整张卡片做按压缩放：那块区域有渐变和大字号，每帧重排很贵，点下去也像卡了一下 */
+  transition: box-shadow 0.3s var(--ease-soft);
   color: var(--ink);
 }
-.focus-card:active { transform: scale(0.992); }
 .focus-card.u-apricot { background: linear-gradient(150deg, #FFF8EE 0%, #FFE1C4 100%); }
 .focus-card.u-coral { background: linear-gradient(150deg, #FFF1F2 0%, #FFC9D0 100%); }
 .focus-card.u-past { background: linear-gradient(150deg, #F8F4F0 0%, #E8E1DA 100%); }
@@ -24,13 +24,32 @@ html[data-theme="dark"] .focus-card {
   background: linear-gradient(135deg, #29353A 0%, #30343B 52%, #41322F 130%);
   border-color: rgba(255, 255, 255, 0.08);
 }
+/* 没有任何日子时：只留一个加号，居中且矮一点 */
+.focus-card.no-ev {
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.focus-plus {
+  font-family: var(--font-num);
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0.3;
+}
+.focus-card.no-ev .focus-title {
+  justify-content: center;
+  margin-top: 8px;
+  font-weight: 500;
+  opacity: 0.62;
+}
 html[data-theme="dark"] .focus-top .tag,
 html[data-theme="dark"] .focus-top .mode-btn,
 html[data-theme="dark"] .focus-blessing {
   background: rgba(255, 255, 255, 0.08);
   color: #D8D2CB;
 }
-html[data-theme="dark"] .focus-deco { opacity: 0.42; }
 
 .focus-top {
   display: flex;
@@ -42,21 +61,21 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
 .focus-top .tag { background: rgba(255, 255, 255, 0.72); color: #6D6A66; }
 .focus-top .spacer { flex: 1; }
 .focus-top .mode-btn {
+  width: 26px;
   height: 26px;
-  padding: 0 10px;
+  padding: 0;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.6);
-  font-size: 0.66rem;
   color: #6D6A66;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
 }
 
 .focus-days {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   margin-top: 10px;
   position: relative;
   z-index: 2;
@@ -75,6 +94,7 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
   animation: numPop 0.56s var(--ease-flow);
   text-shadow: 0 8px 24px rgba(63, 75, 82, 0.10);
 }
@@ -85,6 +105,7 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   font-weight: 800;
   line-height: 0.86;
   letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
   display: inline-block;
   animation: numPop 0.56s var(--ease-flow);
   text-shadow: 0 8px 24px rgba(63, 75, 82, 0.10);
@@ -104,7 +125,9 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   font-family: var(--font-title);
   font-size: 1.12rem;
   font-weight: 700;
-  margin-top: 10px;
+  line-height: 1.35;
+  word-break: break-word;
+  margin-top: 8px;
   position: relative;
   z-index: 2;
   letter-spacing: 0.01em;
@@ -112,14 +135,16 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
 .focus-title .emo { font-size: 1.2rem; }
 .focus-meta {
   font-size: 0.74rem;
+  line-height: 1.5;
   opacity: 0.66;
-  margin-top: 5px;
+  margin-top: 7px;
   position: relative;
   z-index: 2;
   letter-spacing: 0.03em;
 }
 .focus-blessing {
   margin-top: 10px;
+  max-width: 100%;
   font-size: 0.76rem;
   padding: 5px 11px;
   border-radius: 11px;
@@ -128,6 +153,9 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   position: relative;
   z-index: 2;
   color: #6D6A66;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .focus-precise {
   font-family: var(--font-num);
@@ -145,22 +173,6 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
 .focus-precise .clk-bar { background: rgba(255, 255, 255, 0.42); bottom: -4px; }
 .focus-precise .clk-fill { background: linear-gradient(90deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.55)); }
 .focus-precise em { font-size: 0.6rem; font-style: normal; opacity: 0.6; font-weight: 400; }
-
-.focus-deco { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.focus-deco::before {
-  content: "";
-  position: absolute;
-  width: 230px;
-  height: 230px;
-  right: -92px;
-  bottom: -128px;
-  border: 1px solid rgba(255, 255, 255, 0.46);
-  border-radius: 50%;
-  box-shadow: 0 0 0 24px rgba(255, 255, 255, 0.10), 0 0 0 52px rgba(255, 255, 255, 0.06);
-}
-.focus-deco .fc-cloud { position: absolute; right: -18px; bottom: 8px; opacity: 0.55; }
-.focus-deco .fc-star { position: absolute; right: 26px; top: 16px; color: rgba(255, 255, 255, 0.85); }
-.focus-deco .fc-heart { position: absolute; left: 14px; bottom: 14px; color: rgba(255, 255, 255, 0.4); }
 
 /* 事件列表 + 左滑 */
 .swipe-wrap {
@@ -211,7 +223,7 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   background: var(--card);
   border: 1px solid var(--card-line);
   box-shadow: var(--shadow-sm);
-  transition: transform 0.38s var(--ease-flow), background 0.28s var(--ease-soft), box-shadow 0.3s var(--ease-soft);
+  transition: transform 0.28s var(--ease-flow), background 0.28s var(--ease-soft), box-shadow 0.3s var(--ease-soft);
   z-index: 2;
   min-height: 72px;
 }
@@ -273,6 +285,8 @@ html[data-theme="dark"] .focus-deco { opacity: 0.42; }
   font-size: 1.5rem;
   font-weight: 800;
   line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
   display: inline-block;
 }
 .event-row .days .u {
@@ -361,15 +375,6 @@ html[data-theme="dark"] .d-coral { color: #FF9AA2; }
 .cat-card.new .t { font-size: 0.8rem; }
 
 /* ---------------- 日历 ---------------- */
-.cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.cal-month {
-  font-family: var(--font-title);
-  font-size: 1.16rem;
-  font-weight: 700;
-  flex: 1;
-  letter-spacing: 0.02em;
-}
-.cal-month span { font-size: 0.8rem; color: var(--ink-2); font-weight: 400; margin-left: 5px; }
 .cal-nav {
   width: 42px;
   height: 42px;
@@ -465,7 +470,6 @@ html[data-theme="dark"] .d-coral { color: #FF9AA2; }
   margin-bottom: 14px;
 }
 html[data-theme="dark"] .profile-card { background: linear-gradient(145deg, #3A2F32, #2C3740); }
-.profile-card .deco { position: absolute; right: -10px; top: -14px; opacity: 0.5; }
 .profile-main { display: flex; align-items: center; gap: 14px; position: relative; z-index: 1; }
 .profile-name {
   font-family: var(--font-title);
@@ -477,22 +481,37 @@ html[data-theme="dark"] .profile-card { background: linear-gradient(145deg, #3A2
 }
 .profile-name svg { opacity: 0.4; }
 .profile-sign { font-size: 0.74rem; color: var(--ink-2); margin-top: 4px; }
-.profile-stats {
+/* 资料卡统计收成一行小字，不再占三列 */
+.profile-line { font-size: 0.7rem; color: var(--ink-3); margin-top: 7px; }
+
+/* 外观抽屉：四行分段选择 */
+.ap-row {
   display: flex;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  position: relative;
-  z-index: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--line);
 }
-.profile-stats div { flex: 1; text-align: center; }
-.profile-stats .n {
-  font-family: var(--font-num);
-  font-size: 1.2rem;
-  font-weight: 800;
-  line-height: 1.1;
+.ap-row:last-child { border-bottom: 0; }
+.ap-k { font-size: 0.82rem; color: var(--ink-2); flex-shrink: 0; }
+.ap-seg { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.ap-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.74rem;
 }
-.profile-stats .k { font-size: 0.65rem; color: var(--ink-2); margin-top: 2px; }
+.ap-btn.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+  font-weight: 600;
+}
 
 /* ---------------- 详情页 ---------------- */
 .detail-hero {
@@ -1029,38 +1048,6 @@ html[data-theme="dark"] .lock-overlay { background: rgba(36, 31, 38, 0.95); }
 .about-hero .slogan { font-size: 0.8rem; color: var(--ink-2); margin-top: 10px; line-height: 1.8; }
 
 /* ---------------- 时间胶囊 ---------------- */
-.cp-entry {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
-  text-align: left;
-  transition: transform 0.36s var(--ease-flow), box-shadow 0.3s var(--ease-soft);
-}
-.cp-entry:active { transform: scale(0.98); }
-.cp-entry .ce-ico {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-size: 1.1rem;
-  background: linear-gradient(150deg, #DCEFF7, #FFE0D6);
-}
-.cp-entry .ce-t { font-size: 0.92rem; font-weight: 700; }
-.cp-entry .ce-d { font-size: 0.72rem; color: var(--ink-2); margin-top: 2px; }
-.cp-entry .ce-arrow { display: flex; color: var(--ink-3); }
-.cp-entry.due {
-  background: linear-gradient(135deg, rgba(255, 181, 167, 0.3), rgba(249, 231, 159, 0.34));
-}
-
 .cp-hero { padding: 4px 16px 14px; }
 .cp-hero-emoji { font-size: 2rem; line-height: 1; }
 .cp-hero-t { font-family: var(--font-title); font-size: 1.28rem; font-weight: 800; margin-top: 6px; }
@@ -1123,10 +1110,20 @@ html[data-theme="dark"] .lock-overlay { background: rgba(36, 31, 38, 0.95); }
   filter: blur(1.5px);
   z-index: 0;
 }
-.cp-card.due { animation: cpCardGlow 2.8s ease-in-out infinite; }
+.cp-card.due::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  box-shadow: inset 0 0 0 1px rgba(255, 154, 162, 0.28), inset 0 0 24px rgba(255, 154, 162, 0.22);
+  will-change: opacity;
+  animation: cpCardGlow 2.8s ease-in-out infinite;
+}
 @keyframes cpCardGlow {
-  0%, 100% { box-shadow: 0 6px 16px rgba(255, 154, 162, 0.2); }
-  50% { box-shadow: 0 10px 26px rgba(255, 154, 162, 0.42); }
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.9; }
 }
 
 .cp-empty { padding: 44px 24px 30px; text-align: center; }
@@ -1329,13 +1326,11 @@ html[data-theme="dark"] .cp-bar { background: linear-gradient(180deg, rgba(36, 3
 
 /* 今天该做什么 */
 .today-card {
-  background: var(--card);
-  border-radius: 20px;
-  padding: 12px 14px;
-  margin-bottom: 14px;
-  box-shadow: var(--shadow-sm);
+  /* 待办紧跟在主卡片下面，不再单独成块 */
+  padding: 0 6px;
+  margin: 10px 4px 16px;
 }
-.tc-head { font-size: 0.8rem; font-weight: 700; color: #6D8A96; display: flex; align-items: center; gap: 5px; }
+.tc-head { font-size: 0.72rem; font-weight: 600; color: var(--ink-3); display: flex; align-items: center; gap: 5px; }
 .tc-row { display: flex; align-items: center; gap: 10px; padding: 8px 0 2px; }
 .tc-check {
   flex: 0 0 20px;
@@ -1650,16 +1645,15 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding: 0 12px;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
   flex: 0 0 auto;
   white-space: nowrap;
-  border: 1px solid var(--card-line);
-  border-radius: 18px;
-  background: var(--card);
-  color: var(--ink-2);
-  box-shadow: var(--shadow-sm);
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
   font-size: 0.75rem;
 }
 .capsule-nav svg { flex: 0 0 auto; }
@@ -1667,16 +1661,18 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
 .page-head > div:first-child { min-width: 0; }
 .capsule-nav b {
   position: absolute;
-  top: -5px;
-  right: -4px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
+  top: 6px;
+  right: 5px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 3px;
+  border-radius: 7px;
   background: #E9877A;
   color: #fff;
-  font-size: 0.62rem;
-  line-height: 16px;
+  font-size: 0.54rem;
+  font-weight: 600;
+  line-height: 13px;
+  text-align: center;
 }
 
 /* ---------- 首页皮肤（节气 / 节日 / 季节） ---------- */
@@ -1688,28 +1684,6 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
   left: 0;
   z-index: 1;
   pointer-events: none;
-}
-.skin-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 2px 0 12px;
-  padding: 7px 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: 0 4px 14px rgba(120, 110, 105, 0.08);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 0.74rem;
-}
-.skin-chip .sk-emo { font-size: 0.9rem; }
-.skin-chip .sk-manual {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--sk-ac, #FFB5A7);
-  color: #fff;
-  font-size: 0.58rem;
 }
 .sk-body { padding: 2px 0 34px; }
 .sk-auto {
@@ -1763,23 +1737,23 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
   margin-top: 6px;
 }
 .sub-line .sub { margin-top: 0; }
-.sub-line .skin-chip {
-  margin: 0;
-  padding: 4px 9px;
-  background: var(--white-80);
-  box-shadow: none;
-  font-size: 0.6rem;
-}
-.sub-line .skin-chip .sk-emo { font-size: 0.72rem; }
-.sub-line .skin-chip .sk-manual { display: none; }
 
 .group-title {
-  padding: 22px 4px 10px;
+  padding: 20px 4px 8px;
   color: var(--ink-2);
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
-.group-title .pill { min-width: 20px; height: 18px; font-size: 0.64rem; }
+.group-title .pill {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
 .group-title .more { font-size: 0.64rem; letter-spacing: 0.02em; }
 
 .event-row { padding: 12px 16px; }
@@ -1789,7 +1763,7 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
 .setting-row { min-height: 52px; padding: 13px 16px; }
 .group-cap { padding: 18px 6px 8px; letter-spacing: 0.12em; }
 
-.today-card { padding: 15px 16px 12px; }
+.today-card { padding: 0 6px; }
 .today-card .tc-row + .tc-row {
   margin-top: 8px;
   padding-top: 9px;
@@ -1799,10 +1773,6 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
 .focus-card { padding: 16px 20px 18px; min-height: 220px; }
 
 /* ============ 日历 / 分类 / 我的：第二轮布局优化 ============ */
-.cal-head { align-items: flex-end; gap: 10px; margin-bottom: 12px; }
-.cal-title { flex: 1; min-width: 0; }
-.cal-month { font-size: 1.3rem; }
-.cal-ganzhi { margin-top: 3px; color: var(--ink-2); font-size: 0.66rem; letter-spacing: 0.1em; }
 .cal-tools { display: flex; align-items: center; gap: 7px; }
 .cal-nav { width: 36px; height: 36px; border-radius: 12px; }
 .cal-today-btn { height: 36px; padding: 0 12px; border-radius: 12px; font-size: 0.72rem; }
@@ -1835,8 +1805,6 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
 .cat-card .foot .n { font-size: 1.5rem; }
 
 .profile-card { padding: 18px 18px 16px; }
-.profile-stats { margin-top: 14px; padding-top: 12px; }
-.profile-stats .n { font-size: 1.14rem; }
 .setting-group { margin-bottom: 12px; }
 
 /* ============ 日历：当天详情头 / 空状态 ============ */
@@ -1894,21 +1862,7 @@ html[data-theme="dark"] .se-hit { background: #7A6A34; }
 .cal-year-cell .mini .mini-cell.has { background: var(--blue); }
 .cal-year-cell .mini .mini-cell.act { background: var(--peach); }
 
-/* ============ 分类：统计条 / 列表模式 ============ */
-.cat-meta { display: flex; align-items: center; gap: 8px; padding: 0 2px 10px; }
-.cat-meta .cm-count { color: var(--ink-2); font-size: 0.7rem; }
-.cat-meta .cm-acts { display: flex; gap: 6px; margin-left: auto; }
-.cm-btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 9px;
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
-  color: var(--ink-2);
-  font-family: inherit;
-  font-size: 0.64rem;
-}
-.cm-btn.on { color: #6E93A3; font-weight: 700; }
+/* ============ 分类：列表模式 ============ */
 .cat-list { display: flex; flex-direction: column; gap: 10px; }
 .cat-list .event-row { min-height: 66px; }
 .cat-list .load-more { width: 100%; }
@@ -2165,7 +2119,6 @@ html[data-theme="dark"] .up-prog { background: #332C33; }
   .page-head,
   .year-bar,
   .focus-card,
-  .cp-entry,
   .group-title,
   .group-body,
   .load-more,
@@ -2176,3 +2129,139 @@ html[data-theme="dark"] .up-prog { background: #332C33; }
   }
 }
 .pin-lead.ok { background: linear-gradient(135deg, rgba(159, 205, 180, 0.30), rgba(169, 212, 223, 0.22)); }
+
+/* ============ 简洁模式 ============
+   和传统倒数日一样：没有流光、没有云、没有皮肤，只留日期和天数。
+   全部用 html[data-ui="simple"] 前缀，默认模式一个像素都不受影响。 */
+html[data-ui="simple"] {
+  --font-body: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-title: var(--font-body);
+  --font-num: var(--font-body);
+}
+
+/* 顶部只留一行日期 */
+html[data-ui="simple"] .page-head { padding: 10px 2px 6px; }
+html[data-ui="simple"] .page-head .hello { font-size: 1.06rem; font-weight: 700; letter-spacing: 0.02em; }
+html[data-ui="simple"] .sub-line,
+html[data-ui="simple"] #homeCapsule { display: none; }
+html[data-ui="simple"] #page-home { background: var(--bg) !important; }
+
+/* 主卡片：纯色方块 + 超大天数 */
+html[data-ui="simple"] .focus-card {
+  /* 卡片自定义（底色 / 圆角 / 透明度）在简洁模式下一律让位，保证统一观感 */
+  background: var(--card) !important;
+  border: 1px solid var(--line);
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  min-height: 0;
+  padding: 14px 18px 16px;
+  animation: none !important;
+  color: var(--ink) !important;
+  opacity: 1 !important;
+}
+html[data-ui="simple"] .profile-card,
+html[data-ui="simple"] .setting-group,
+html[data-ui="simple"] .cat-card,
+html[data-ui="simple"] .cal-panel,
+html[data-ui="simple"] .search-bar {
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+html[data-ui="simple"] .focus-card::before { display: none !important; }
+/* 卡片顶部那一条（分类标签 / 精确时间开关）在简洁模式里没有意义 */
+html[data-ui="simple"] .focus-top { display: none; }
+html[data-ui="simple"] .focus-days {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 2px;
+}
+html[data-ui="simple"] .focus-num,
+html[data-ui="simple"] .focus-today {
+  font-size: 4.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+html[data-ui="simple"] .focus-lbl { font-size: 0.9rem; opacity: 0.66; }
+html[data-ui="simple"] .focus-unit { font-size: 1.1rem; opacity: 0.8; }
+html[data-ui="simple"] .focus-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  margin-top: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html[data-ui="simple"] .focus-meta {
+  font-size: 0.72rem;
+  opacity: 0.6;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 寄语在简洁模式里是噪声 */
+html[data-ui="simple"] .focus-blessing { display: none; }
+html[data-ui="simple"] .tag { background: none; color: var(--ink-3); padding: 0; }
+/* 简洁模式只显示天数，不提供「精确时间」切换 */
+html[data-ui="simple"] .mode-btn { display: none; }
+
+/* 分组标题：小字 + 无底色计数 */
+html[data-ui="simple"] .group-title {
+  padding: 16px 2px 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+}
+html[data-ui="simple"] .group-title .pill { font-size: 0.66rem; font-weight: 600; }
+
+/* 列表行：白卡 + 细边，没有阴影 */
+html[data-ui="simple"] .swipe-wrap { margin-bottom: 8px; }
+html[data-ui="simple"] .event-row {
+  border-radius: 12px;
+  border-color: var(--line);
+  box-shadow: none;
+  min-height: 60px;
+  padding: 10px 12px;
+}
+html[data-ui="simple"] .event-row .bubble {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 12px;
+  background: var(--bg-2) !important;
+  font-size: 1.16rem;
+}
+html[data-ui="simple"] .event-row .bubble::after { box-shadow: none; }
+html[data-ui="simple"] .event-row .n { font-size: 1.34rem; font-weight: 800; }
+html[data-ui="simple"] .event-row .u { font-size: 0.7rem; }
+
+/* 首页只留列表：待办收起 */
+html[data-ui="simple"] .today-card { display: none; }
+
+/* 空状态只留一句文字 */
+html[data-ui="simple"] .empty .emo { display: none; }
+html[data-ui="simple"] .load-more { box-shadow: none; border: 1px solid var(--line); }
+
+/* 底部导航贴底、纯色、无毛玻璃也无底纹 */
+html[data-ui="simple"] .tabbar {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--tabbar-h) + var(--safe-b));
+  padding-bottom: var(--safe-b);
+  border-radius: 0;
+  background: var(--card);
+  background-image: none;
+  border-top: 1px solid var(--line);
+  box-shadow: none;
+}
+
+/* 悬浮按钮：纯色圆点，不开光晕 */
+html[data-ui="simple"] .fab {
+  border-radius: 50%;
+  animation: none !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}

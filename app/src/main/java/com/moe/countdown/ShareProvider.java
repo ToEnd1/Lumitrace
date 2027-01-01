@@ -23,21 +23,43 @@ public class ShareProvider extends ContentProvider {
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        String name = uri.getLastPathSegment();
-        if (name == null) throw new FileNotFoundException("no name");
-        File f = new File(new File(getContext().getCacheDir(), "share"), name);
-        if (!f.exists()) throw new FileNotFoundException(name);
+        File f = safeFile(uri);
         return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    /**
+     * 只允许读分享目录下的单层文件名。
+     * 不能直接拿 lastPathSegment 拼路径：带 ../ 或编码过的斜杠可以逃出 cache/share。
+     */
+    private File safeFile(Uri uri) throws FileNotFoundException {
+        String name = uri == null ? null : uri.getLastPathSegment();
+        if (name == null || name.length() == 0) throw new FileNotFoundException("no name");
+        if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0 || name.contains("..")) {
+            throw new FileNotFoundException(name);
+        }
+        File dir = new File(getContext().getCacheDir(), "share");
+        File f = new File(dir, name);
+        try {
+            if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator)) {
+                throw new FileNotFoundException(name);
+            }
+        } catch (FileNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new FileNotFoundException(name);
+        }
+        if (!f.exists() || !f.isFile()) throw new FileNotFoundException(name);
+        return f;
     }
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection,
                         String[] selectionArgs, String sortOrder) {
-        String name = uri.getLastPathSegment();
-        File f = new File(new File(getContext().getCacheDir(), "share"), name == null ? "" : name);
+        File f;
+        try { f = safeFile(uri); } catch (FileNotFoundException e) { f = null; }
         MatrixCursor c = new MatrixCursor(new String[]{
                 OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
-        c.addRow(new Object[]{f.getName(), f.length()});
+        c.addRow(new Object[]{f == null ? "" : f.getName(), f == null ? 0 : f.length()});
         return c;
     }
 

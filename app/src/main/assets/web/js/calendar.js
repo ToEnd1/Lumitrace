@@ -129,17 +129,11 @@
     var wrap = $('#calInner');
     if (!wrap) return;
     var y = cur.getFullYear();
-    var lunarYear = Lunar.solarToLunar(y, cur.getMonth() + 1, 15);
-    var ganzhi = lunarYear ? Lunar.ganzhi(lunarYear.y) + '年 ' + Lunar.zodiac(lunarYear.y) : '';
 
     wrap.innerHTML =
-      '<div class="page-head"><div><div class="hello">日历</div>' +
-      '<div class="sub">一眼看全所有重要日子</div></div>' +
-      '<div class="deco-emoji">📅</div></div>' +
-      '<div class="cal-head">' +
-      '<div class="cal-title">' +
-      '<div class="cal-month">' + y + '年' + (cur.getMonth() + 1) + '月</div>' +
-      '<div class="cal-ganzhi">' + ganzhi + '</div>' +
+      '<div class="page-head">' +
+      '<div>' +
+      '<div class="hello">' + y + '年' + (cur.getMonth() + 1) + '月</div>' +
       '</div>' +
       '<div class="cal-tools">' +
       '<button class="cal-nav" id="calPrev">' + icon('back', 18) + '</button>' +
@@ -166,10 +160,6 @@
     if (fest) fest.onclick = function () {
       if (w.Festival) w.Festival.open();
     };
-    var add = $('#calAdd');
-    if (add) add.onclick = function () { Editor.open(null, selected); };
-    var addEmpty = $('#calAddEmpty');
-    if (addEmpty) addEmpty.onclick = function () { Editor.open(null, selected); };
     var prev = $('#calPrev'), next = $('#calNext');
     if (prev) prev.onclick = function () {
       if (mode === 'year') cur = new Date(cur.getFullYear() - 1, cur.getMonth(), 1);
@@ -202,12 +192,8 @@
     $$('#calGrid .cal-cell').forEach(function (cell) {
       var iso = cell.getAttribute('data-date');
       cell.addEventListener('click', function () {
-        selected = Calc.parseISO(iso);
-        if (selected.getMonth() !== cur.getMonth() || selected.getFullYear() !== cur.getFullYear()) {
-          cur = new Date(selected.getFullYear(), selected.getMonth(), 1);
-        }
         UI.haptic(5);
-        render();
+        selectDay(iso);
       });
       cell.addEventListener('touchstart', function () {
         clearTimeout(longTimer);
@@ -234,7 +220,33 @@
       };
     });
 
-    $$('[data-open]').forEach(function (row) {
+    bindDay();
+  }
+
+  /* 点同一个月里的某一天：只换选中态和下面那一天的事件列表，不重画整块日历 */
+  function selectDay(iso) {
+    selected = Calc.parseISO(iso);
+    if (selected.getMonth() !== cur.getMonth() || selected.getFullYear() !== cur.getFullYear()) {
+      cur = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      render();
+      return;
+    }
+    $$('#calGrid .cal-cell').forEach(function (c) {
+      c.classList.toggle('sel', c.getAttribute('data-date') === iso);
+    });
+    var box = $('.day-events');
+    if (box) {
+      box.innerHTML = dayListHTML();
+      bindDay();
+    }
+  }
+
+  function bindDay() {
+    var add = $('#calAdd');
+    if (add) add.onclick = function () { Editor.open(null, selected); };
+    var addEmpty = $('#calAddEmpty');
+    if (addEmpty) addEmpty.onclick = function () { Editor.open(null, selected); };
+    $$('.day-events [data-open]').forEach(function (row) {
       row.onclick = function () { Detail.open(row.getAttribute('data-open')); };
     });
   }

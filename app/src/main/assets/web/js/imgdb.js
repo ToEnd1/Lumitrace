@@ -28,7 +28,8 @@
 
   function run(op) {
     if (!db) {
-      if (!broken) pending.push(op);
+      // 数据库打不开时不要无限堆积待写操作；正常打开前的排队也有上限
+      if (!broken && pending.length < 200) pending.push(op);
       return;
     }
     try {
@@ -76,7 +77,7 @@
     if (!key) return;
     delete cache[key];
     if (db) run({ type: 'delete', key: key });
-    else pending.push({ type: 'delete', key: key });
+    else { pending.push({ type: 'delete', key: key }); open(); }
   }
 
   /* 同步读取：渲染时用，没加载到就返回空串 */
@@ -116,12 +117,16 @@
      不传则保持旧行为：全部读入。 */
   function preload(wanted, cb) {
     if (typeof wanted === 'function') { cb = wanted; wanted = null; }
+    /* 注意区分「不传」和「传了空数组」：
+       传空数组表示当前没有任何封面在用，应该一张都不读；
+       以前这里把 [] 当成没传，结果把所有孤儿图又读回内存。 */
     var keep = null;
-    if (wanted && wanted.length) {
+    if (wanted) {
       keep = [];
       for (var i = 0; i < wanted.length; i++) {
-        if (isKey(wanted[i])) keep.push(wanted[i]);
+        if (isKey(wanted[i]) && keep.indexOf(wanted[i]) < 0) keep.push(wanted[i]);
       }
+      if (!keep.length) { if (cb) cb(0); return; }
     }
     open(function (d) {
       if (!d) { if (cb) cb(0); return; }
@@ -165,6 +170,10 @@
     url: url,
     dump: dump,
     load: load,
-    preload: preload
+    preload: preload,
+    // 低内存时把内存里的 base64 全丢掉：数据还在 IndexedDB，下次用再读回来
+    clearCache: function () {
+      cache = {};
+    }
   };
 })(window);

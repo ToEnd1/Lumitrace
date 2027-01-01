@@ -9,7 +9,6 @@
   var screen = null;
   var currentId = null;
   var tickTimer = null;
-  var typingTimer = null;
 
   function coverStyle(ev) {
     var inf = Calc.info(ev);
@@ -122,7 +121,7 @@
     var body = list.length
       ? '<div class="sub-list">' + childrenOf(list, '').map(function (t) { return subRowHTML(t, 0, list); }).join('') + '</div>'
       : '<div class="sub-empty">把大目标拆成小步骤，每天只做今天该做的</div>';
-    return '<div class="detail-card sub-card">' +
+    return '<div class="detail-card sub-card" id="subCard">' +
       '<div class="sub-head"><span>' + icon('check', 15) + ' 子任务</span>' +
       (list.length ? '<span class="sub-pct">' + p.done + '/' + p.total + ' · ' + p.pct + '%</span>' : '') +
       '</div>' +
@@ -142,7 +141,7 @@
         });
         Store.update(ev.id, { subtasks: list });
         UI.haptic(8);
-        refresh();
+        refreshSub();
       };
     });
     Array.prototype.forEach.call(root.querySelectorAll('.sub-add'), function (b) {
@@ -153,7 +152,7 @@
           var list = subTasks(ev).slice();
           list.push({ id: Store.uid(), title: v, done: false, due: '', parent: pid });
           Store.update(ev.id, { subtasks: list });
-          refresh();
+          refreshSub();
         });
       };
     });
@@ -164,7 +163,7 @@
         var list = subTasks(ev).slice();
         list.push({ id: Store.uid(), title: v, done: false, due: '', parent: '' });
         Store.update(ev.id, { subtasks: list });
-        refresh();
+        refreshSub();
       });
     };
     bindSubDrag(root, ev);
@@ -268,7 +267,7 @@
       });
       Store.update(ev.id, { subtasks: out });
       UI.haptic(12);
-      refresh();
+      refreshSub();
     }
 
     wrap.addEventListener('touchstart', onDown, { passive: true });
@@ -285,11 +284,11 @@
     if (!unlocked[id] && ev.locked) {
       showLock(ev);
     } else {
-      startTicking(ev);
+      startTickingIfVisible(ev);
     }
   }
 
-  function render(ev) {
+  function screenHTML(ev, quiet) {
     var inf = Calc.info(ev);
     var cov = coverStyle(ev);
     var card = ev.card || {};
@@ -315,7 +314,8 @@
       '<button class="detail-more" id="dMore">' + icon('more', 20) + '</button>' +
       '<div class="detail-label">' + dayLabel + '</div>' +
       '<div class="detail-num-row">' +
-      '<span class="detail-num" id="detailNum" data-val="' + num + '">' + num + '</span>' +
+      '<span class="detail-num" id="detailNum" data-val="' + num + '"' +
+      (quiet ? ' style="animation:none"' : '') + '>' + num + '</span>' +
       '<span class="detail-unit">天</span>' +
       '</div>' +
       '<div class="detail-title"><span>' + esc(ev.emoji || '✨') + '</span>' + esc(ev.title) + '</div>' +
@@ -338,64 +338,84 @@
       '<button class="btn btn-primary detail-share" id="dShare">' + icon('share', 18) + '分享卡片</button>' +
       '</div>';
 
-    if (screen) { UI.closeScreen(screen); screen = null; }
-    screen = UI.openScreen(html, function (root) {
-      var bBack = root.querySelector('.detail-back');
-      var bMore = root.querySelector('.detail-more');
-      var bEdit = root.querySelector('.detail-edit');
-      var bShare = root.querySelector('.detail-share');
-      if (bBack) bBack.onclick = function () { close(); };
-      if (bMore) bMore.onclick = function () { moreMenu(ev); };
-      if (bEdit) bEdit.onclick = function () { Editor.open(ev.id); };
-      if (bShare) bShare.onclick = function () { Share.open(ev.id); };
-      bindSubtasks(root, ev);
+    return html;
+  }
+
+  function mountScreen(root, ev) {
+    var bBack = root.querySelector('.detail-back');
+    var bMore = root.querySelector('.detail-more');
+    var bEdit = root.querySelector('.detail-edit');
+    var bShare = root.querySelector('.detail-share');
+    if (bBack) bBack.onclick = function () { close(); };
+    if (bMore) bMore.onclick = function () { moreMenu(ev); };
+    if (bEdit) bEdit.onclick = function () { Editor.open(ev.id); };
+    if (bShare) bShare.onclick = function () { Share.open(ev.id); };
+    bindSubtasks(root, ev);
+  }
+
+  function render(ev) {
+    // 还没打开就先打开；已经在这一页上时就地换内容，不重新滑进来。
+    // 被全屏页暂时盖住时也复用同一节点，返回后不需要再建一张详情页。
+    if (screen && screen.parentNode && !screen.__closed) {
+      stopTicking();
+      var top = screen.scrollTop;
+      screen.innerHTML = screenHTML(ev, true);
+      screen.scrollTop = top;
+      mountScreen(screen, ev);
+      return;
+    }
+    var root = UI.openScreen(screenHTML(ev, false), function (s) { mountScreen(s, ev); }, {
+      pause: function (s) { if (screen === s) stopTicking(); },
+      resume: function (s) {
+        if (screen !== s || !currentId) return;
+        var current = Store.get(currentId);
+        if (!current) return;
+        var inf = Calc.info(current);
+        var num = s.querySelector('#detailNum');
+        var label = s.querySelector('.detail-label');
+        var wantNum = String(inf.isToday ? 0 : inf.absDays);
+        var wantLabel = inf.isToday ? '就是今天' : (inf.isPast ? '已经过去' : '还有');
+        // 覆盖期间跨天时不能只重启秒表：天数、标题和目标日期都要按今天重算
+        if (!num || num.getAttribute('data-val') !== wantNum || !label || label.textContent !== wantLabel) refresh();
+        else startTickingIfVisible(current);
+      },
+      close: function (s) {
+        if (screen === s) {
+          stopTicking();
+          screen = null;
+          currentId = null;
+        }
+      }
     });
+    screen = root;
   }
 
   function close() {
-    stopTicking();
-    if (screen) { UI.closeScreen(screen); screen = null; }
-    currentId = null;
+    if (screen) UI.closeScreen(screen);
+    else currentId = null;
   }
 
   function startTicking(ev) {
     stopTicking();
-    var line = $('#preciseLine');
+    var line = screen ? screen.querySelector('#preciseLine') : null;
     if (!line) return;
     var inf = Calc.info(ev);
     var target = inf.target;
-    var anim = !document.documentElement.classList.contains('anim-off');
+    // 直接显示，交给 Clock 对齐整秒刷新；查询限定在当前页面，避免滑出旧页撞 id。
+    line.innerHTML = preciseHTML();
+    tickTimer = w.Clock.run(line, target, function () {
+      var title = screen ? screen.querySelector('.precise-title') : null;
+      if (title) title.textContent = '已经过去';
+    });
+  }
 
-    function mount() {
-      line.innerHTML = preciseHTML();
-      tickTimer = w.Clock.run(line, target, function () {
-        var title = document.querySelector('.precise-title');
-        if (title) title.textContent = '已经过去';
-      });
-    }
-
-    if (!anim) { mount(); return; }
-
-    // 打字机入场：只有一个文本节点在变，结束后无缝换成平滑秒表
-    var full = Calc.preciseText(Calc.precise(target));
-    line.innerHTML = '<span id="typeText"></span><span class="caret"></span>';
-    var span = $('#typeText', line);
-    var i = 0;
-    typingTimer = setInterval(function () {
-      if (!span || !document.body.contains(span)) { stopTicking(); return; }
-      i++;
-      span.textContent = full.slice(0, i);
-      if (i >= full.length) {
-        clearInterval(typingTimer);
-        typingTimer = null;
-        mount();
-      }
-    }, 30);
+  function startTickingIfVisible(ev) {
+    if (!screen || screen.__closed || screen.classList.contains('covered') || UI.topScreen() !== screen) return;
+    startTicking(ev);
   }
 
   function stopTicking() {
     if (tickTimer) { tickTimer.stop(); tickTimer = null; }
-    if (typingTimer) { clearInterval(typingTimer); typingTimer = null; }
   }
 
   /* ---------- 更多菜单 ---------- */
@@ -420,8 +440,8 @@
         $('#mmClose', sheet).onclick = UI.closeSheet;
         $('#mPin', sheet).onclick = function () {
           var v = Store.togglePin(ev.id);
-          UI.closeSheet(); render(Store.get(ev.id)); startTicking(Store.get(ev.id));
-          UI.toast(v ? '已置顶 ♪' : '已取消置顶');
+          UI.closeSheet(); refresh();
+          UI.toast(v ? '已置顶' : '已取消置顶');
           App.refreshAll();
         };
         $('#mArch', sheet).onclick = function () {
@@ -430,12 +450,12 @@
           UI.closeSheet();
           UI.toast(v ? '已归档，可在「我的-已归档」查看' : '已取消归档');
           App.refreshAll();
-          if (v) close(); else render(Store.get(ev.id));
+          if (v) close(); else refresh();
         };
         $('#mLock', sheet).onclick = function () {
           if (ev.locked) {
             Store.update(ev.id, { locked: false, pwd: '' });
-            UI.closeSheet(); render(Store.get(ev.id));
+            UI.closeSheet(); refresh();
             UI.toast('已关闭密码锁');
           } else {
             UI.closeSheet();
@@ -444,7 +464,7 @@
               if (!/^\d{4,6}$/.test(v)) { UI.toast('请输入 4-6 位数字'); return; }
               Store.update(ev.id, { locked: true, pwd: v });
               unlocked[ev.id] = true;
-              render(Store.get(ev.id));
+              refresh();
               UI.toast('密码锁已开启');
             });
           }
@@ -532,7 +552,7 @@
             unlocked[ev.id] = true;
             box.remove();
             screen.style.overflow = '';
-            UI.toast('解锁成功 ♪');
+            UI.toast('已解锁');
             startTicking(Store.get(ev.id));
           } else {
             box.querySelector('#lockDots').classList.add('shake');
@@ -552,13 +572,25 @@
     if (back) back.onclick = function () { close(); };
   }
 
+  /* 只重画子任务卡片：勾一下不该连封面和滚动位置一起重建 */
+  function refreshSub() {
+    if (!currentId) return;
+    var ev = Store.get(currentId);
+    if (!ev) { close(); return; }
+    var card = screen && screen.querySelector ? screen.querySelector('#subCard') : null;
+    if (!card) { render(ev); return; }
+    card.outerHTML = subtaskCardHTML(ev);
+    var fresh = screen.querySelector('#subCard');
+    if (fresh) bindSubtasks(fresh, ev);
+  }
+
   function refresh() {
     if (!currentId) return;
     var ev = Store.get(currentId);
     if (!ev) { close(); return; }
     var keepLock = !unlocked[ev.id] && ev.locked;
     render(ev);
-    if (keepLock) showLock(ev); else startTicking(ev);
+    if (keepLock) showLock(ev); else startTickingIfVisible(ev);
   }
 
   w.Detail = {

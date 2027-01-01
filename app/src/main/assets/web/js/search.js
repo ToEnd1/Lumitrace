@@ -9,6 +9,8 @@
   var screen = null;
   var filter = 'all';
   var query = '';
+  var inputTimer = 0;
+  var focusTimer = 0;
 
   var FILTERS = [
     ['all', '全部'],
@@ -108,7 +110,7 @@
   }
 
   function paint(q) {
-    var body = $('#seBody');
+    var body = screen && !screen.__closed ? screen.querySelector('#seBody') : null;
     if (!body) return;
     query = q;
     var key = norm(q).trim();
@@ -164,16 +166,15 @@
       b.onclick = function () {
         pushRecent(query);
         var id = b.getAttribute('data-ev');
-        close();
-        setTimeout(function () { w.Detail.open(id); }, 180);
+        // 搜索页留在栈里：从详情返回时关键词、筛选和滚动位置都还在
+        w.Detail.open(id);
       };
     });
     Array.prototype.forEach.call(body.querySelectorAll('[data-cp]'), function (b) {
       b.onclick = function () {
         pushRecent(query);
         var id = b.getAttribute('data-cp');
-        close();
-        setTimeout(function () { w.Capsule.openView(id); }, 180);
+        w.Capsule.openView(id);
       };
     });
     Array.prototype.forEach.call(body.querySelectorAll('[data-f]'), function (b) {
@@ -185,7 +186,7 @@
     Array.prototype.forEach.call(body.querySelectorAll('[data-r]'), function (b) {
       b.onclick = function () {
         var t = b.getAttribute('data-r');
-        var input = $('#seInput');
+        var input = screen ? screen.querySelector('#seInput') : null;
         if (input) input.value = t;
         paint(t);
       };
@@ -197,7 +198,7 @@
   }
 
   function close() {
-    if (screen) { UI.closeScreen(screen); screen = null; }
+    if (screen) UI.closeScreen(screen);
   }
 
   function open() {
@@ -210,26 +211,40 @@
       '</div>' +
       '<div id="seBody" style="padding:0 16px calc(24px + var(--safe-b))"></div>';
 
-    screen = UI.openScreen(html, function (root) {
-      var input = $('#seInput', root);
-      var back = $('#seBack', root);
-      var timer = null;
+    var root = UI.openScreen(html, function (s) {
+      screen = s;
+      var input = $('#seInput', s);
+      var back = $('#seBack', s);
       if (back) back.onclick = close;
       if (!input) return;
       input.oninput = function () {
-        if (timer) clearTimeout(timer);
+        if (inputTimer) clearTimeout(inputTimer);
         var v = input.value;
-        timer = setTimeout(function () { paint(v); }, 110);
+        inputTimer = setTimeout(function () { inputTimer = 0; paint(v); }, 110);
       };
       input.onkeydown = function (e) {
         if (e.key === 'Enter') { pushRecent(input.value); paint(input.value); }
       };
       filter = 'all';
       paint('');
-      setTimeout(function () {
-        try { input.focus(); } catch (e) { }
+      focusTimer = setTimeout(function () {
+        focusTimer = 0;
+        if (screen === s && !s.__closed) {
+          try { input.focus(); } catch (e) { }
+        }
       }, 260);
+    }, {
+      resume: function (s) {
+        // 结果区按最新数据补一遍；输入框、关键词和页面滚动位置不动
+        if (screen === s) paint(query);
+      },
+      close: function (s) {
+        if (inputTimer) { clearTimeout(inputTimer); inputTimer = 0; }
+        if (focusTimer) { clearTimeout(focusTimer); focusTimer = 0; }
+        if (screen === s) screen = null;
+      }
     });
+    screen = root;
   }
 
   w.Search = { open: open };

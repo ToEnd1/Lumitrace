@@ -73,6 +73,31 @@
       '</div></div>';
   }
 
+  function listKey() { return activeCat + '|' + keyword; }
+
+  function currentList() {
+    var list = filtered();
+    // 换了分类或关键词就回到第一屏
+    if (listKey() !== lastFilter) { lastFilter = listKey(); shownCount = 60; }
+    return list;
+  }
+
+  function gridBodyHTML(list) {
+    var isGrid = viewMode === 'grid';
+    var body = list.slice(0, shownCount).map(isGrid ? cardHTML : rowHTML).join('');
+    if (!list.length) {
+      body = '<div class="empty"' + (isGrid ? ' style="grid-column:1/3"' : '') + '><div class="emo">🌸</div>' +
+        '<div class="txt">' + (keyword ? '没有找到匹配的日子' : '这个分类还是空的') + '</div></div>';
+    }
+    if (list.length > shownCount) {
+      body += '<button class="load-more" id="catMore">显示更多（还有 ' + (list.length - shownCount) + ' 个）</button>';
+    }
+    body += isGrid
+      ? '<div class="cat-card new" id="newCat"><span class="plus">＋</span><span class="t">新建分类</span></div>'
+      : '<button class="cat-new-row" id="newCat">＋ 新建分类</button>';
+    return body;
+  }
+
   function render() {
     var wrap = $('#catInner');
     if (!wrap) return;
@@ -86,74 +111,71 @@
           esc(c.emoji) + ' ' + esc(c.name) + '<em>' + (counts[c.id] || 0) + '</em></button>';
       }).join('');
 
-    var list = filtered();
-    var key = activeCat + '|' + keyword;
-    if (key !== lastFilter) { lastFilter = key; shownCount = 60; }
+    var list = currentList();
     var isGrid = viewMode === 'grid';
-    var catName = activeCat === 'all' ? '全部' : ((Store.catById(activeCat) || {}).name || '全部');
-    var body = list.slice(0, shownCount).map(isGrid ? cardHTML : rowHTML).join('');
-    if (!list.length) {
-      body = '<div class="empty"' + (isGrid ? ' style="grid-column:1/3"' : '') + '><div class="emo">🌸</div>' +
-        '<div class="txt">' + (keyword ? '没有找到匹配的日子' : '这个分类还是空的') + '</div></div>';
-    }
-    var more = list.length > shownCount
-      ? '<button class="load-more" id="catMore">显示更多（还有 ' + (list.length - shownCount) + ' 个）</button>' : '';
-    var newBtn = isGrid
-      ? '<div class="cat-card new" id="newCat"><span class="plus">＋</span><span class="t">新建分类</span></div>'
-      : '<button class="cat-new-row" id="newCat">＋ 新建分类</button>';
 
     wrap.innerHTML =
-      '<div class="page-head"><div><div class="hello">分类浏览</div>' +
-      '<div class="sub">按类型收好每一个小日子</div></div>' +
-      '<div class="deco-emoji">🌸</div></div>' +
+      '<div class="page-head"><div><div class="hello">分类</div></div>' +
+      '<div class="head-actions">' +
+      '<button class="icon-btn plain" id="catSort" title="' + (sortBy === 'name' ? '按名称' : '按时间') + '" ' +
+      'aria-label="切换排序：' + (sortBy === 'name' ? '按名称' : '按时间') + '">' + icon('sort', 18) + '</button>' +
+      '<button class="icon-btn plain" id="catView" title="' + (isGrid ? '网格' : '列表') + '" ' +
+      'aria-label="切换视图：' + (isGrid ? '网格' : '列表') + '">' + icon(isGrid ? 'grid' : 'list', 18) + '</button>' +
+      '</div></div>' +
       '<div class="search-bar">' + icon('search', 18) +
       '<input id="catSearch" placeholder="搜索日子名称或备注" value="' + esc(keyword) + '">' +
-      (keyword ? '<button class="clear" id="clearSearch">' + icon('close', 16) + '</button>' : '') +
+      '<button class="clear" id="clearSearch"' + (keyword ? '' : ' hidden') + '>' + icon('close', 16) + '</button>' +
       '</div>' +
       '<div class="chips" id="catChips">' + chips + '</div>' +
-      '<div class="cat-meta">' +
-      '<span class="cm-count">' + esc(catName) + ' · ' + list.length + ' 个</span>' +
-      '<span class="cm-acts">' +
-      '<button class="cm-btn' + (sortBy === 'name' ? ' on' : '') + '" id="catSort">' + (sortBy === 'name' ? '按名称' : '按时间') + '</button>' +
-      '<button class="cm-btn' + (isGrid ? '' : ' on') + '" id="catView">' + (isGrid ? '网格' : '列表') + '</button>' +
-      '</span></div>' +
-      '<div class="' + (isGrid ? 'cat-grid' : 'cat-list') + '" id="catGrid">' + body + more + newBtn + '</div>';
+      '<div class="' + (isGrid ? 'cat-grid' : 'cat-list') + '" id="catGrid">' + gridBodyHTML(list) + '</div>';
 
     bind();
+  }
+
+  /* 搜索时只换结果区：输入框原地保留，中文输入法不会被整页重绘打断 */
+  function patchGrid() {
+    var grid = $('#catGrid');
+    if (!grid) { render(); return; }
+    var list = currentList();
+    grid.className = viewMode === 'grid' ? 'cat-grid' : 'cat-list';
+    grid.innerHTML = gridBodyHTML(list);
+    var clear = $('#clearSearch');
+    if (clear) {
+      if (keyword) clear.removeAttribute('hidden');
+      else clear.setAttribute('hidden', '');
+    }
+    bindGrid();
+  }
+
+  function syncSearch() {
+    var input = $('#catSearch');
+    if (!input) return;
+    keyword = String(input.value || '').trim();
+    patchGrid();
   }
 
   function bind() {
     var search = $('#catSearch');
     if (search) {
-      search.addEventListener('input', function () {
-        keyword = search.value.trim();
-        var pos = search.selectionStart;
-        render();
-        var s2 = $('#catSearch');
-        if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { } }
-      });
+      var composing = false;
+      search.addEventListener('compositionstart', function () { composing = true; });
+      search.addEventListener('compositionend', function () { composing = false; syncSearch(); });
+      search.addEventListener('input', function () { if (!composing) syncSearch(); });
     }
     var clear = $('#clearSearch');
-    if (clear) clear.onclick = function () { keyword = ''; render(); };
-
-    var more = $('#catMore');
-    if (more) more.onclick = function () { shownCount += 60; render(); };
+    if (clear) clear.onclick = function () {
+      var input = $('#catSearch');
+      if (input) input.value = '';
+      keyword = '';
+      patchGrid();
+    };
 
     var sortBtn = $('#catSort');
     if (sortBtn) sortBtn.onclick = function () { sortBy = sortBy === 'time' ? 'name' : 'time'; render(); };
     var viewBtn = $('#catView');
     if (viewBtn) viewBtn.onclick = function () { viewMode = viewMode === 'grid' ? 'list' : 'grid'; render(); };
 
-    $$('#catGrid .event-row[data-open]').forEach(function (r) {
-      r.onclick = function () { Detail.open(r.getAttribute('data-open')); };
-      var t = null;
-      r.addEventListener('touchstart', function () {
-        clearTimeout(t);
-        t = setTimeout(function () { Editor.open(r.getAttribute('data-open')); }, 520);
-      }, { passive: true });
-      r.addEventListener('touchend', function () { clearTimeout(t); }, { passive: true });
-      r.addEventListener('touchmove', function () { clearTimeout(t); }, { passive: true });
-    });
+    bindGrid();
 
     $$('#catChips .chip').forEach(function (b) {
       var cid = b.getAttribute('data-cat');
@@ -183,6 +205,26 @@
       b.addEventListener('touchend', function () { clearTimeout(timer); }, { passive: true });
       b.addEventListener('touchmove', function () { clearTimeout(timer); }, { passive: true });
     });
+  }
+
+  /* 结果区里会被局部替换的元素，单独绑一次 */
+  function bindGrid() {
+    var more = $('#catMore');
+    if (more) more.onclick = function () { shownCount += 60; patchGrid(); };
+
+    var newCat = $('#newCat');
+    if (newCat) newCat.onclick = createCategory;
+
+    $$('#catGrid .event-row[data-open]').forEach(function (r) {
+      r.onclick = function () { Detail.open(r.getAttribute('data-open')); };
+      var t = null;
+      r.addEventListener('touchstart', function () {
+        clearTimeout(t);
+        t = setTimeout(function () { Editor.open(r.getAttribute('data-open')); }, 520);
+      }, { passive: true });
+      r.addEventListener('touchend', function () { clearTimeout(t); }, { passive: true });
+      r.addEventListener('touchmove', function () { clearTimeout(t); }, { passive: true });
+    });
 
     $$('#catGrid .cat-card[data-id]').forEach(function (card) {
       var id = card.getAttribute('data-id');
@@ -204,9 +246,6 @@
       card.addEventListener('touchend', function () { clearTimeout(timer); }, { passive: true });
       card.addEventListener('touchmove', function () { clearTimeout(timer); suppress = false; }, { passive: true });
     });
-
-    var newCat = $('#newCat');
-    if (newCat) newCat.onclick = createCategory;
   }
 
   function createCategory() {
@@ -245,7 +284,7 @@
           UI.closeSheet();
           activeCat = c.id;
           render();
-          UI.toast('分类「' + name + '」已创建 ♪');
+          UI.toast('已创建分类');
         };
       }
     );

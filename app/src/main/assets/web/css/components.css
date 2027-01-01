@@ -293,10 +293,11 @@
   display: flex;
   align-items: center;
   justify-content: space-around;
-  background: var(--white-80);
-  /* 毛玻璃只留轻量一档：模糊半径越大，WebView 每帧重新采样的面积就越贵 */
-  -webkit-backdrop-filter: blur(12px) saturate(1.12);
-  backdrop-filter: blur(12px) saturate(1.12);
+  /* 不再用 backdrop-filter：模糊要跟着下方滚动内容每帧重新采样，是「一闪一闪」的主因。
+     改成实色 + 极淡磨砂贴图（scripts/make_textures.py），观感接近但合成稳定 */
+  background: var(--card);
+  background-image: url(../img/frost.png);
+  background-size: 96px 96px;
   border-radius: 24px;
   border: 1px solid var(--card-line);
   box-shadow: 0 14px 36px rgba(75, 105, 112, 0.14);
@@ -320,7 +321,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
 }
 .tab svg { width: 23px; height: 23px; }
 .tab.active { color: #6E93A3; }
-.tab.active svg { animation: tabPop 0.4s var(--ease-flow); }
+.tab.active svg { animation: tabPop 0.26s var(--ease-flow); }
 .tab.active::after {
   content: "";
   position: absolute;
@@ -371,7 +372,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   background: var(--bg);
   border-radius: 28px 28px 0 0;
   transform: translateY(102%);
-  transition: transform 0.42s var(--ease-flow);
+  transition: transform 0.34s var(--ease-flow);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -406,6 +407,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   padding: 4px 18px 18px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   flex: 1;
 }
 .sheet-body::-webkit-scrollbar { display: none; }
@@ -503,7 +505,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
 
 /* --- 空状态 --- */
 .empty {
-  padding: 46px 20px;
+  padding: 34px 20px;
   text-align: center;
   color: var(--ink-3);
 }
@@ -512,7 +514,7 @@ html[data-theme="dark"] .tabbar { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), i
   margin-bottom: 10px;
   opacity: 0.8;
 }
-.empty .txt { font-size: 0.85rem; line-height: 1.8; }
+.empty .txt { font-size: 0.82rem; line-height: 1.7; }
 
 /* --- 头像 --- */
 .avatar {

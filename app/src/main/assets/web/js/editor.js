@@ -436,6 +436,7 @@
   }
 
   function onWheelChange(key, idx, root) {
+    if (!UI.isSheetOpen()) return;
     var changed = false;
     if (draft.cal === 'solar') {
       if (key === 'y') { var ny = 1901 + idx; if (ny !== draft.solar.y) { draft.solar.y = ny; changed = true; } }
@@ -793,7 +794,7 @@
       var r = fab.getBoundingClientRect();
       UI.starBurst(r.left + r.width / 2, r.top + 6);
     }
-    UI.toast(editingId ? '已保存修改 ♪' : '添加成功！');
+    UI.toast(editingId ? '已保存' : '已添加');
     App.refreshAll();
     if (editingId && Detail.currentId === editingId) Detail.refresh();
   }

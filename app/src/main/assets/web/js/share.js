@@ -472,10 +472,21 @@
     overlaySheen(ctx);
   }
 
+  /* 关闭后主动缩小画布 backing store；不能只靠全局变量置空来等大 GC */
+  function releaseCanvases(root) {
+    if (!root) return;
+    var list = root.querySelectorAll('canvas');
+    Array.prototype.forEach.call(list, function (cv) {
+      cv.width = 1;
+      cv.height = 1;
+    });
+  }
+
   /* ---------------- 页面 ---------------- */
   function open(id) {
     var ev = Store.get(id);
     if (!ev) { UI.toast('这个日子已不存在'); return; }
+    if (screen) UI.closeScreen(screen);
     evId = id;
     tpl = 'cute';
     TP.forEach(function (t) { if (t.id === ev.style) tpl = t.id; });
@@ -494,7 +505,7 @@
       }).join('') + '</div>' +
       '<div class="field" style="margin-bottom:14px">' +
       '<div class="field-label">个人签名（可选，显示在卡片底部）</div>' +
-      '<input class="input" id="sigInput" maxlength="20" placeholder="By 洛天依的小可爱" value="' + esc(Store.settings().shareSig || '') + '">' +
+      '<input class="input" id="sigInput" maxlength="20" placeholder="可留空" value="' + esc(Store.settings().shareSig || '') + '">' +
       '</div>' +
       '<div class="share-actions">' +
       '<button class="btn btn-blue" id="btnSaveImg">' + icon('download', 18) + '保存到相册</button>' +
@@ -504,29 +515,47 @@
       '<div class="wheel-hint" style="text-align:center;margin-top:12px">左右滑动预览可切换模板 · 无任何水印</div>' +
       '</div>';
 
-    screen = UI.openScreen(html, function (root) {
-      canvas = $('#shareCanvas', root);
+    var root = UI.openScreen(html, function (s) {
+      screen = s;
+      s.__alive = true;
+      canvas = $('#shareCanvas', s);
+      s.__mainCanvas = canvas;
       var d = dataOf(Store.get(evId));
       canvas.width = W;
       canvas.height = H;
 
       function redraw() {
-        var dd = dataOf(Store.get(evId));
+        if (s.__closed || !s.__alive) return;
+        var current = Store.get(evId);
+        if (!current) return;
+        var dd = dataOf(current);
         draw(canvas.getContext('2d'), W, H, dd, tpl);
-        $$('.tpl-item', root).forEach(function (el) {
+        $$('.tpl-item', s).forEach(function (el) {
           el.classList.toggle('active', el.getAttribute('data-tpl') === tpl);
         });
       }
 
+      /* 主图先显示，缩略图每帧一张，避免打开时 9 张卡片一起堵住主线程 */
       function drawThumbs() {
-        $$('canvas[data-thumb]', root).forEach(function (cv) {
+        var list = $$('canvas[data-thumb]', s);
+        var i = 0;
+        s.__thumbsPending = false;
+        function next() {
+          s.__thumbFrame = 0;
+          if (s.__closed || !s.__alive) return;
+          if (s.classList.contains('covered')) { s.__thumbsPending = true; return; }
+          if (i >= list.length) return;
+          var cv = list[i++];
           draw(cv.getContext('2d'), 152, 202, d, cv.getAttribute('data-thumb'));
-        });
+          s.__thumbFrame = w.requestAnimationFrame(next);
+        }
+        s.__thumbFrame = w.requestAnimationFrame(next);
       }
+      s.__drawThumbs = drawThumbs;
 
-      $('#sBack', root).onclick = function () { UI.closeScreen(screen); screen = null; };
+      $('#sBack', s).onclick = function () { UI.closeScreen(s); };
 
-      $$('.tpl-item', root).forEach(function (el) {
+      $$('.tpl-item', s).forEach(function (el) {
         el.onclick = function () {
           tpl = el.getAttribute('data-tpl');
           redraw();
@@ -534,21 +563,21 @@
         };
       });
 
-      var sig = $('#sigInput', root);
+      var sig = $('#sigInput', s);
       sig.addEventListener('change', function () {
         Store.setSetting('shareSig', sig.value.trim());
         redraw();
       });
 
-      $('#btnSaveImg', root).onclick = function () {
+      $('#btnSaveImg', s).onclick = function () {
         var url = canvas.toDataURL('image/png');
         Native2.saveImage(url, 'countdown-' + evId);
       };
-      $('#btnShareImg', root).onclick = function () {
+      $('#btnShareImg', s).onclick = function () {
         var url = canvas.toDataURL('image/png');
         Native2.shareImage(url, 'countdown-' + evId);
       };
-      $('#btnShareText', root).onclick = function () {
+      $('#btnShareText', s).onclick = function () {
         var dd = dataOf(Store.get(evId));
         Native2.shareText(dd.text + '\n' + dd.date + ' ' + dd.week + '\n' + dd.lunar +
           (dd.sig ? '\n—— ' + dd.sig : ''));
@@ -556,7 +585,7 @@
 
       // 左右滑动切换模板
       var startX = 0, startY = 0, tracking = false;
-      var box = $('#previewBox', root);
+      var box = $('#previewBox', s);
       box.addEventListener('touchstart', function (e) {
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
@@ -578,12 +607,29 @@
       }, { passive: true });
 
       if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(function () { redraw(); drawThumbs(); });
+        document.fonts.ready.then(function () {
+          if (!s.__closed && s.__alive) { redraw(); drawThumbs(); }
+        });
       } else {
         redraw();
         drawThumbs();
       }
+    }, {
+      resume: function (s) {
+        if (s.__thumbsPending && s.__drawThumbs) s.__drawThumbs();
+      },
+      close: function (s) {
+        s.__alive = false;
+        if (s.__thumbFrame) { w.cancelAnimationFrame(s.__thumbFrame); s.__thumbFrame = 0; }
+        s.__drawThumbs = null;
+        if (screen === s) { screen = null; canvas = null; }
+      },
+      dispose: function (s) {
+        releaseCanvases(s);
+        s.__mainCanvas = null;
+      }
     });
+    screen = root;
   }
 
   w.Share = { open: open };

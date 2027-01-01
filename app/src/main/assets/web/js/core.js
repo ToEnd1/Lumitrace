@@ -56,6 +56,7 @@
     calendar: '<rect x="4" y="5.6" width="16" height="14.4" rx="3"/><path d="M4 9.6h16M8.6 3.8v3.2M15.4 3.8v3.2"/>',
     mail: '<rect x="3.4" y="6.2" width="17.2" height="11.6" rx="2.8"/><path d="M4.4 7.6 12 13.2l7.6-5.6"/>',
     grid: '<rect x="4" y="4" width="6.6" height="6.6" rx="2"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="2"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="2"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="2"/>',
+    list: '<path d="M4 6.6h16M4 12h16M4 17.4h10"/>',
     sliders: '<path d="M5 7.6h14M5 16.4h14"/><circle cx="9.4" cy="7.6" r="2.2" fill="var(--card)"/><circle cx="15" cy="16.4" r="2.2" fill="var(--card)"/>'
   };
 
@@ -88,17 +89,28 @@
     } catch (e) { }
   }
 
+  /* 半屏抽屉 / 弹窗只遮挡一部分：底层继续显示和计时，只暂停重装饰。
+     这个类和全屏页的 covered 分开，不能看到弹层就把整页停掉。 */
+  function syncPartialOverlay() {
+    var modal = $('#modalMask');
+    var on = isSheetOpen() || !!(modal && modal.classList.contains('show'));
+    document.documentElement.classList.toggle('overlay-open', on);
+  }
+
   /* ---------- 模态 ---------- */
   var modalCloser = null;
   function closeModal() {
     var m = $('#modalMask');
     m.classList.remove('show');
+    // 淡出期间仍按半屏层处理，结束后再恢复底层重装饰
+    setTimeout(syncPartialOverlay, 220);
     if (modalCloser) { var f = modalCloser; modalCloser = null; setTimeout(f, 220); }
   }
   function openModal(html, onClose) {
     var m = $('#modalMask');
     $('#modal').innerHTML = html;
     m.classList.add('show');
+    syncPartialOverlay();
     if (modalCloser) modalCloser();
     modalCloser = onClose || null;
   }
@@ -136,43 +148,137 @@
     });
   }
 
-  /* ---------- 底部抽屉 ---------- */
-  var sheetOpenCb = null;
-  function openSheet(html, onMount) {
+  /* ---------- 底部抽屉（部分遮挡） ---------- */
+  var sheetActive = false;
+  var sheetSeq = 0;
+  var sheetMountTimer = 0;
+  var sheetClearTimer = 0;
+  var sheetOnClose = null;
+
+  /* 让本次挂载 / 关闭回调失效。换抽屉时不闪旧内容，也不会让旧定时器挂到新抽屉上。 */
+  function cleanupSheet() {
+    sheetActive = false;
+    sheetSeq++;
+    if (sheetMountTimer) { clearTimeout(sheetMountTimer); sheetMountTimer = 0; }
+    var fn = sheetOnClose;
+    sheetOnClose = null;
+    if (fn) { try { fn($('#sheet')); } catch (e) { } }
+  }
+
+  function openSheet(html, onMount, onClose) {
     var mask = $('#sheetMask');
+    if (sheetActive || sheetMountTimer) cleanupSheet();
+    if (sheetClearTimer) { clearTimeout(sheetClearTimer); sheetClearTimer = 0; }
+    sheetActive = true;
+    var id = sheetSeq;
+    sheetOnClose = onClose || null;
     $('#sheet').innerHTML = html;
     // 先让浏览器算一遍「收起」状态，遮罩才会从底部滑上来；否则同一帧加 show 会直接闪出来
     void mask.offsetHeight;
     mask.classList.add('show');
-    sheetOpenCb = onMount || null;
-    if (sheetOpenCb) setTimeout(function () {
-      try { sheetOpenCb($('#sheet')); } catch (e) {
-        try {
-          localStorage.setItem('moe_last_error', JSON.stringify({
-            at: Date.now(), msg: 'sheet:' + (e && e.message ? e.message : e)
-          }));
-        } catch (e2) { }
-        toast('这个面板没加载完整，关掉重试一次');
-      }
-    }, 60);
+    syncPartialOverlay();
+    if (onMount) {
+      sheetMountTimer = setTimeout(function () {
+        sheetMountTimer = 0;
+        if (!sheetActive || id !== sheetSeq) return;
+        try { onMount($('#sheet')); } catch (e) {
+          try {
+            localStorage.setItem('moe_last_error', JSON.stringify({
+              at: Date.now(), msg: 'sheet:' + (e && e.message ? e.message : e)
+            }));
+          } catch (e2) { }
+          toast('这个面板没加载完整，关掉重试一次');
+        }
+      }, 60);
+    }
   }
-  function closeSheet() {
-    $('#sheetMask').classList.remove('show');
-    sheetOpenCb = null;
-  }
-  function isSheetOpen() { return $('#sheetMask').classList.contains('show'); }
 
-  /* ---------- 二级页面 ---------- */
+  function closeSheet() {
+    var mask = $('#sheetMask');
+    if (!sheetActive && !mask.classList.contains('show')) return;
+    cleanupSheet();
+    var id = sheetSeq;
+    mask.classList.remove('show');
+    // 滑出期间仍保持 overlay-open，避免底层重装饰抢着恢复造成掉帧
+    sheetClearTimer = setTimeout(function () {
+      sheetClearTimer = 0;
+      syncPartialOverlay();
+      // 若这期间开了新抽屉，不动新内容
+      if (!sheetActive && id === sheetSeq) $('#sheet').innerHTML = '';
+    }, 340);
+  }
+  function isSheetOpen() { return sheetActive; }
+
+  /* ---------- 二级页面（全屏遮挡） ----------
+     每个页面可以注册 pause / resume / close / dispose：
+     · pause、resume：被另一张全屏页盖住或重新露出；
+     · close：开始返回时停计时、清状态，画面仍保留用于滑出；
+     · dispose：滑出结束后释放 Canvas、图片和 DOM。 */
   var stack = [];
-  function openScreen(html, onMount) {
+  // CSS 滑入是 300ms，多留 20ms 等最后一帧合成完再隐藏底层
+  var SCREEN_TRANSITION = 320;
+  var SCREEN_DISPOSE = 340;
+
+  function lifeCall(s, key) {
+    var life = s && s.__life;
+    if (!life || typeof life[key] !== 'function') return;
+    try { life[key](s); } catch (e) {
+      try {
+        localStorage.setItem('moe_last_error', JSON.stringify({
+          at: Date.now(), msg: 'lifecycle:' + key + ':' + (e && e.message ? e.message : e)
+        }));
+      } catch (e2) { }
+    }
+  }
+
+  function pauseScreen(s) {
+    if (!s || s.__closed || s.__paused || topScreen() === s) return;
+    s.__pauseTimer = 0;
+    s.__paused = true;
+    s.classList.add('covered');
+    lifeCall(s, 'pause');
+  }
+
+  function schedulePause(s) {
+    if (!s || s.__closed || s.__paused || s.__pauseTimer) return;
+    s.__pauseTimer = setTimeout(function () { pauseScreen(s); }, SCREEN_TRANSITION);
+  }
+
+  function resumeScreen(s) {
+    if (!s || s.__closed) return;
+    if (s.__pauseTimer) { clearTimeout(s.__pauseTimer); s.__pauseTimer = 0; }
+    s.style.pointerEvents = '';
+    if (!s.__paused) return;
+    s.__paused = false;
+    s.classList.remove('covered');
+    lifeCall(s, 'resume');
+  }
+
+  function openScreen(html, onMount, lifecycle) {
+    // 连点两下同一个入口会叠出两层一模一样的页面（两个秒表、两份监听），
+    // 这里按「同一份 HTML + 刚打开不到 600ms」判重，直接复用已有那层
+    var current = topScreen();
+    if (current && current.__src === html && Date.now() - (current.__openedAt || 0) < 600) {
+      return current;
+    }
+    var previous = topScreen();
     var s = el('<div class="screen">' + html + '</div>');
+    s.__src = html;
+    s.__openedAt = Date.now();
+    s.__life = lifecycle || {};
+    s.__closed = false;
+    s.__paused = false;
+    s.__pauseTimer = 0;
     $('#screens').appendChild(s);
     stack.push(s);
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () { s.classList.add('show'); });
-    });
+    syncTabbar();
+    // 滑入期间底页仍可见但不可点；完全盖住后再暂停，避免半路背景突然消失
+    if (previous) {
+      previous.style.pointerEvents = 'none';
+      schedulePause(previous);
+    }
     // 挂载逻辑出错时不要把用户困在一个半死的页面里：提示一下，页面仍可返回
-    if (onMount) setTimeout(function () {
+    if (onMount) {
       try { onMount(s); } catch (e) {
         try {
           localStorage.setItem('moe_last_error', JSON.stringify({
@@ -181,30 +287,50 @@
         } catch (e2) { }
         toast('这个页面打开得不完整，返回再试一次');
       }
-    }, 30);
-    syncTabbar();
+    }
+    // 强制算一次「还在屏幕外」的位置，再滑进来：不用等两帧，点下去就有反应
+    void s.offsetWidth;
+    s.classList.add('show');
     return s;
   }
+
   function closeScreen(s) {
-    var target = s || stack[stack.length - 1];
-    if (!target) return false;
+    var target = s || topScreen();
+    if (!target || target.__closed) return false;
+    var wasTop = topScreen() === target;
+    target.__closed = true;
     var idx = stack.indexOf(target);
     if (idx >= 0) stack.splice(idx, 1);
+    if (target.__pauseTimer) { clearTimeout(target.__pauseTimer); target.__pauseTimer = 0; }
+    // 返回前先恢复下一层，滑出过程中露出来的就是活的页面
+    if (wasTop) resumeScreen(topScreen());
+    syncTabbar();
+    // 还有全屏页盖着时先不动主 Tab；最后一层关闭前再补画，避免多层返回重复渲染
+    if (stack.length === 0 && w.App && w.App.renderIfDirty) {
+      try { w.App.renderIfDirty(); } catch (e) { }
+    }
+    lifeCall(target, 'close');
     target.classList.remove('show');
+    target.style.pointerEvents = 'none';
     setTimeout(function () {
       if (target.parentNode) target.parentNode.removeChild(target);
+      lifeCall(target, 'dispose');
+      target.innerHTML = '';
+      target.__life = null;
       syncTabbar();
-    }, 340);
+    }, SCREEN_DISPOSE);
     return true;
   }
+
   function closeAllScreens() {
-    stack.slice().forEach(function (s) { closeScreen(s); });
+    stack.slice().reverse().forEach(function (s) { closeScreen(s); });
   }
   function screenCount() { return stack.length; }
   function topScreen() { return stack[stack.length - 1] || null; }
 
   function syncTabbar() {
     var hide = stack.length > 0;
+    document.documentElement.classList.toggle('has-screen', hide);
     var bar = $('#tabbar');
     var fab = $('#fab');
     if (bar) bar.classList.toggle('hide', hide);
@@ -344,8 +470,14 @@
     function tick() {
       if (stopped) return;
       if (!document.body.contains(el)) { stopped = true; return; }
-      // 退到后台时不画（Android WebView 会把定时器降到很低的频率），回到前台自然接上
-      if (!document.hidden) paint(new Date());
+      var scr = el.closest ? el.closest('.screen') : null;
+      var page = el.closest ? el.closest('.page') : null;
+      // 半屏抽屉不在这里：底层仍可见，秒表要继续。只有后台、非活动 Tab、
+      // 被全屏页 covered / 正在关闭时才跳过绘制；计时器仍对齐，恢复后自然接上。
+      var visible = !document.hidden &&
+        !(scr && (scr.__closed || scr.classList.contains('covered'))) &&
+        !(page && (!page.classList.contains('active') || (w.UI && w.UI.screenCount() > 0)));
+      if (visible) paint(new Date());
       timer = setTimeout(tick, nextDelay());
     }
 

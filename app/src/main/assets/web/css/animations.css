@@ -1,13 +1,5 @@
 /* ============ 动效层 ============ */
 
-@keyframes cloudFloat {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(10px, -9px); }
-}
-@keyframes twinkle {
-  0%, 100% { opacity: 0.25; transform: scale(0.86); }
-  50% { opacity: 0.9; transform: scale(1.1); }
-}
 @keyframes floatSoft {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-5px) rotate(2deg); }
@@ -79,32 +71,34 @@
   will-change: transform, opacity;
 }
 
-/* 列表项入场 */
-.page.active .stagger > * {
+/* 列表项入场：只在某个 Tab「第一次被画出来」时播一次。
+   app.js 会给那个页面加 .enter，播完就摘掉——之后局部刷新、切回来都不会重播，
+   不会再有「整页重新刷新」的观感。 */
+.page.enter.active .stagger > * {
   animation: fadeUp 0.46s var(--ease-flow) both;
 }
-.page.active .stagger > *:nth-child(1) { animation-delay: 0.02s; }
-.page.active .stagger > *:nth-child(2) { animation-delay: 0.05s; }
-.page.active .stagger > *:nth-child(3) { animation-delay: 0.08s; }
-.page.active .stagger > *:nth-child(4) { animation-delay: 0.11s; }
-.page.active .stagger > *:nth-child(5) { animation-delay: 0.14s; }
-.page.active .stagger > *:nth-child(6) { animation-delay: 0.17s; }
-.page.active .stagger > *:nth-child(7) { animation-delay: 0.2s; }
-.page.active .stagger > *:nth-child(8) { animation-delay: 0.23s; }
+.page.enter.active .stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.page.enter.active .stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.page.enter.active .stagger > *:nth-child(3) { animation-delay: 0.08s; }
+.page.enter.active .stagger > *:nth-child(4) { animation-delay: 0.11s; }
+.page.enter.active .stagger > *:nth-child(5) { animation-delay: 0.14s; }
+.page.enter.active .stagger > *:nth-child(6) { animation-delay: 0.17s; }
+.page.enter.active .stagger > *:nth-child(7) { animation-delay: 0.2s; }
+.page.enter.active .stagger > *:nth-child(8) { animation-delay: 0.23s; }
 /* 第 9 项之后直接出现：长列表一次性播几十个入场动画，低端机上就是掉帧 */
-.page.active .stagger > *:nth-child(n+9) { animation: none; }
+.page.enter.active .stagger > *:nth-child(n+9) { animation: none; }
 
 /* 日子像浮出水面的光点，最多错开前六行，避免长列表等待 */
-.page.active .group-body > .swipe-wrap {
+.page.enter.active .group-body > .swipe-wrap {
   animation: fadeUp 0.5s var(--ease-flow) both;
 }
-.page.active .group-body > .swipe-wrap:nth-child(2) { animation-delay: 0.035s; }
-.page.active .group-body > .swipe-wrap:nth-child(3) { animation-delay: 0.07s; }
-.page.active .group-body > .swipe-wrap:nth-child(4) { animation-delay: 0.105s; }
-.page.active .group-body > .swipe-wrap:nth-child(5) { animation-delay: 0.14s; }
-.page.active .group-body > .swipe-wrap:nth-child(n+6) { animation-delay: 0.175s; }
+.page.enter.active .group-body > .swipe-wrap:nth-child(2) { animation-delay: 0.035s; }
+.page.enter.active .group-body > .swipe-wrap:nth-child(3) { animation-delay: 0.07s; }
+.page.enter.active .group-body > .swipe-wrap:nth-child(4) { animation-delay: 0.105s; }
+.page.enter.active .group-body > .swipe-wrap:nth-child(5) { animation-delay: 0.14s; }
+.page.enter.active .group-body > .swipe-wrap:nth-child(n+6) { animation-delay: 0.175s; }
 /* 第八行以后不再做入场，滚到那儿本来就是静态显示 */
-.page.active .group-body > .swipe-wrap:nth-child(n+8) { animation: none; }
+.page.enter.active .group-body > .swipe-wrap:nth-child(n+8) { animation: none; }
 
 /* 关闭动效 */
 html.anim-off *,
@@ -141,24 +135,21 @@ html.anim-off .star-burst { display: none; }
 .aura i {
   position: absolute;
   display: block;
-  border-radius: 50%;
-  filter: blur(42px);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
   will-change: transform;
+  /* 光斑已经预烘成贴图（scripts/make_textures.py）：不再实时 filter: blur()，
+     合成时只做纹理采样；图层重建也不会重算那 42px 的离屏模糊 */
 }
 .aura .a1 {
   width: 64vw; height: 48vh; left: -14vw; top: -8vh;
-  background: radial-gradient(closest-side, rgba(255, 178, 146, 0.72), rgba(255, 178, 146, 0));
+  background-image: url(../img/glow-peach.png);
   animation: auraA 29s ease-in-out infinite;
 }
 .aura .a2 {
   width: 58vw; height: 42vh; right: -16vw; top: 34vh;
-  background: radial-gradient(closest-side, rgba(146, 205, 238, 0.68), rgba(146, 205, 238, 0));
+  background-image: url(../img/glow-blue.png);
   animation: auraB 37s ease-in-out infinite;
-}
-.aura .a3 {
-  width: 52vw; height: 40vh; left: 12vw; bottom: -14vh;
-  background: radial-gradient(closest-side, rgba(255, 222, 150, 0.62), rgba(255, 222, 150, 0));
-  animation: auraC 44s ease-in-out infinite;
 }
 .aura .beam {
   position: absolute;
@@ -174,10 +165,9 @@ html.anim-off .star-burst { display: none; }
     rgba(255, 240, 222, 0.62) 40%,
     rgba(206, 235, 255, 0.52) 60%,
     rgba(255, 255, 255, 0) 100%);
-  animation: auraBeam 17s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
 
-/* 打开 App 时先扫过一道光，之后按周期慢慢来 */
+/* 只在打开 App 时扫过一道光，不再循环：常驻光带太抢视线 */
 .aura .beam.once {
   animation: beamOnce 1.7s cubic-bezier(0.33, 0, 0.67, 1) 0.35s 1 both;
 }
@@ -195,52 +185,13 @@ html.anim-off .star-burst { display: none; }
   0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); }
   50% { transform: translate3d(-19vw, -14vh, 0) scale(0.92); }
 }
-@keyframes auraC {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(0.96); }
-  50% { transform: translate3d(12vw, -16vh, 0) scale(1.14); }
-}
 html[data-theme="dark"] .aura { opacity: 0.38; }
 
-@keyframes auraBeam {
-  0%, 58% { transform: translate3d(0, 0, 0) rotate(14deg); opacity: 0; }
-  66% { opacity: 0.9; }
-  92% { opacity: 0; }
-  100% { transform: translate3d(210vw, 0, 0) rotate(14deg); opacity: 0; }
-}
-
-/* 首页主卡片：玻璃表面定期掠过一道高光 */
-.focus-card::after {
-  content: "";
-  position: absolute;
-  top: -24%;
-  left: -46%;
-  width: 40%;
-  height: 150%;
-  z-index: 3;
-  pointer-events: none;
-  background: linear-gradient(100deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.58) 50%,
-    rgba(255, 255, 255, 0) 100%);
-  transform: rotate(12deg);
-  animation: cardSheen 16s var(--ease-soft) infinite;
-}
-@keyframes cardSheen {
-  0%, 54% { transform: translate3d(0, 0, 0) rotate(12deg); opacity: 0; }
-  62% { opacity: 0.72; }
-  96%, 100% { transform: translate3d(360%, 0, 0) rotate(12deg); opacity: 0; }
-}
-
-/* 选中标签下的小横条：光顺着它流过去 */
+/* 选中标签下的小横条：静态渐变。以前这里用 background-position 无限流动，
+   等于让这个小元素每帧重绘一次，现在保持不动。 */
 .tab.active::after {
   background: linear-gradient(90deg, var(--peach), #FFF6EF 46%, var(--peach));
-  background-size: 220% 100%;
-  animation: tabFlow 5.6s var(--ease-soft) infinite alternate;
   box-shadow: 0 0 9px rgba(255, 181, 167, 0.6);
-}
-@keyframes tabFlow {
-  from { background-position: 0% 50%; }
-  to { background-position: 220% 50%; }
 }
 
 /* 悬浮按钮：很慢的光晕呼吸，让它看起来在轻轻发光。
@@ -337,32 +288,43 @@ html[data-theme="dark"] .aura { opacity: 0.38; }
    白名单里都是「常驻无限动画」，滚动时暂停就少一批每帧都要提交的合成任务。 */
 html.is-scrolling .aura i,
 html.is-scrolling .aura .beam,
-html.is-scrolling .bg-deco .cloud,
-html.is-scrolling .bg-deco .star-dot,
-html.is-scrolling .focus-card::after,
 html.is-scrolling .fab::before,
 html.is-scrolling .tab.active::after,
-html.is-scrolling .cal-cell.today::after {
+html.is-scrolling .cal-cell.today::after,
+html.is-scrolling .cp-card.due::after {
   animation-play-state: paused;
 }
 
-/* 滚动时不渲染毛玻璃：模糊要跟着滚动内容重新采样，是最容易掉帧的一处。
-   底部导航和二级页的吸顶标题条都要跟着关。 */
-html.is-scrolling .tabbar,
-html.is-scrolling .screen-head {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+/* 不可见页面不再推进动画。visibility:hidden 本身不会暂停 CSS animation，
+   所以主 Tab 和被全屏页盖住的页面都要显式暂停；半屏抽屉不走 covered。 */
+.page:not(.active) *,
+.page:not(.active) *::before,
+.page:not(.active) *::after,
+html.has-screen .page *,
+html.has-screen .page *::before,
+html.has-screen .page *::after,
+.screen.covered *,
+.screen.covered *::before,
+.screen.covered *::after {
+  animation-play-state: paused !important;
+}
+
+/* 半屏层打开时只停大面积装饰，可见秒表、数字和小图标继续工作。
+   不给底层加 blur/filter/transform，避免为了遮罩重排或重绘整页。 */
+html.overlay-open .aura i,
+html.overlay-open .aura .beam,
+html.overlay-open .fab::before,
+html.overlay-open .cp-card.due::after {
+  animation-play-state: paused;
 }
 
 /* 退到后台（切走 / 锁屏）时停掉所有装饰动画，省电也省下无谓的合成 */
 html.app-hidden .aura i,
 html.app-hidden .aura .beam,
-html.app-hidden .bg-deco .cloud,
-html.app-hidden .bg-deco .star-dot,
-html.app-hidden .focus-card::after,
 html.app-hidden .fab::before,
 html.app-hidden .tab.active::after,
 html.app-hidden .cal-cell.today::after,
+html.app-hidden .cp-card.due::after,
 html.app-hidden .caret,
 html.app-hidden .heartbeat,
 html.app-hidden .clk-fill {
@@ -370,8 +332,7 @@ html.app-hidden .clk-fill {
 }
 
 /* 关闭动效 / 系统减弱动效时不跑这些持续动画 */
-html.anim-off .aura,
-html.anim-off .focus-card::after { display: none; }
+html.anim-off .aura { display: none; }
 html.anim-off .year-bar .yb-track i { animation: none; }
 html.anim-off .fab::before { display: none; }
 html.anim-off .tab.active::after { animation: none; background: var(--peach); box-shadow: none; }
@@ -380,6 +341,25 @@ html.anim-off .clk-fill { animation: none; }
 html.anim-off .tap-glow { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .aura, .focus-card::after, .tap-glow { display: none !important; }
+  .aura, .tap-glow { display: none !important; }
   .fab::before, .tab.active::after, .cal-cell.today::after, .year-bar .yb-track i { animation: none !important; }
 }
+
+/* 简洁模式：所有装饰动效都不跑，省电也省性能 */
+html[data-ui="simple"] .aura,
+html[data-ui="simple"] .star-burst,
+html[data-ui="simple"] .tap-glow,
+html[data-ui="simple"] .focus-card::before { display: none !important; }
+html[data-ui="simple"] .fab,
+html[data-ui="simple"] .focus-card,
+html[data-ui="simple"] .cal-cell.today { animation: none !important; }
+html[data-ui="simple"] .tab.active::after {
+  animation: none !important;
+  background: var(--peach);
+  box-shadow: none;
+}
+/* 简洁模式不要皮肤画布，也不播列表入场：打开就是最终样子 */
+html[data-ui="simple"] #skinSky { display: none !important; }
+html[data-ui="simple"] .page.enter.active .group-body > .swipe-wrap,
+html[data-ui="simple"] .focus-num,
+html[data-ui="simple"] .focus-today { animation: none !important; }

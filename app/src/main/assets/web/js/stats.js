@@ -119,7 +119,7 @@
       '<div style="padding:0 16px calc(24px + var(--safe-b))">' +
       '<div class="st-card"><div class="st-cap">' + YEAR + ' 年标记</div>' + heatmapHTML(YEAR) + '</div>' +
       '<div class="st-card"><div class="st-cap">标签分布</div>' + pieHTML() + '</div>' +
-      lifeHTML() +
+      '<div id="lifeBox">' + lifeHTML() + '</div>' +
       '</div>';
 
     UI.openScreen(html, function (root) {
@@ -149,8 +149,9 @@
         if (!b) { UI.toast('先选一个出生日期'); return; }
         Store.setSetting('life', { birth: b, age: Math.max(1, Math.min(150, a)) });
         UI.closeModal();
-        UI.closeAllScreens();
-        setTimeout(function () { open(); }, 360);
+        if (root.__closed) return;
+        root.querySelector('#lifeBox').innerHTML = lifeHTML();
+        bindLife(root);
       };
     };
   }

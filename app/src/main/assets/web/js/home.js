@@ -5,18 +5,8 @@
   var UI = w.UI, Calc = w.Calc, Store = w.Store, Native2 = w.Native2;
   var $ = UI.$, $$ = UI.$$, esc = UI.esc, icon = UI.icon;
 
-  var collapsed = { upcoming: false, past: false };
   var openRow = null;
   var tickTimer = null;
-
-  function greeting() {
-    var h = new Date().getHours();
-    if (h < 6) return '夜深了';
-    if (h < 11) return '早上好';
-    if (h < 14) return '中午好';
-    if (h < 18) return '下午好';
-    return '晚上好';
-  }
 
   function tint(hex, amt) {
     var c = String(hex || '#A8D8EA').replace('#', '');
@@ -38,12 +28,9 @@
 
   function focusHTML(ev) {
     if (!ev) {
-      return '<div class="focus-card" id="focusCard">' +
-        '<div class="focus-top"><span class="tag">还没有日子</span></div>' +
-        '<div class="focus-days"><span class="focus-num" style="font-size:52px">+</span></div>' +
-        '<div class="focus-title">记录第一个重要日子吧</div>' +
-        '<div class="focus-meta">点右下角的按钮开始 ♪</div>' +
-        '<div class="focus-deco"><span class="fc-star">' + icon('star', 40) + '</span></div>' +
+      return '<div class="focus-card no-ev" id="focusCard">' +
+        '<div class="focus-plus">+</div>' +
+        '<div class="focus-title">点右下角添加</div>' +
         '</div>';
     }
     var inf = Calc.info(ev);
@@ -60,13 +47,13 @@
     var cls = 'focus-card ' + (ev.color ? '' : inf.urgency.cls);
     var dayLabel = inf.isToday ? '今天' : (inf.isPast ? '已经' : '还有');
     var sub = inf.isToday ? '就是今天 · ' + Calc.weekday(inf.target) : Calc.weekday(inf.target);
-    var precise = Store.settings().preciseHome;
-    var lunarText = lunar.festival ? (lunar.festival + ' · ' + lunar.text) : lunar.text;
+    var precise = Store.settings().preciseHome &&
+      document.documentElement.getAttribute('data-ui') !== 'simple';
 
     var metaParts = [];
     if (card.meta !== false) metaParts.push(Calc.fmtCN(inf.target), sub);
-    if (card.lunar !== false) metaParts.push('农历' + lunarText);
-    if (inf.ordinal > 1) metaParts.push('第 ' + inf.ordinal + ' 次');
+    // 农历只在节日/节气时点一下，平时不占位
+    if (card.lunar !== false && lunar.festival) metaParts.push(lunar.festival);
     var metaHTML = metaParts.length
       ? '<div class="focus-meta">' + esc(metaParts.join(' · ')) + '</div>' : '';
     var tagHTML = card.tag !== false
@@ -87,19 +74,15 @@
       '<div class="focus-top">' +
       tagHTML +
       '<span class="spacer"></span>' +
-      '<button class="mode-btn" id="focusMode">' + icon(precise ? 'sort' : 'sparkle', 12) +
-      (precise ? ' 仅天数' : ' 精确时间') + '</button>' +
+      '<button class="mode-btn" id="focusMode" title="' + (precise ? '只看天数' : '显示精确时间') + '" ' +
+      'aria-label="' + (precise ? '只看天数' : '显示精确时间') + '">' +
+      icon(precise ? 'sort' : 'sparkle', 14) + '</button>' +
       '</div>' +
       main +
       '<div class="focus-title"><span class="emo">' + esc(ev.emoji || '✨') + '</span>' +
       esc(ev.title) + (ev.locked ? ' ' + icon('lock', 14) : '') + '</div>' +
       metaHTML +
       (card.blessing !== false && ev.blessing ? '<div class="focus-blessing">“' + esc(ev.blessing) + '”</div>' : '') +
-      '<div class="focus-deco">' +
-      '<span class="fc-cloud"><svg width="118" height="58" viewBox="0 0 120 60" fill="rgba(255,255,255,.55)"><path d="M28 46c-9 0-16-6-16-14S19 18 28 18c3-8 10-13 18-13 10 0 18 7 20 17 8 0 14 5 14 12s-6 12-14 12H28z"/></svg></span>' +
-      '<span class="fc-star">' + icon('star', 30) + '</span>' +
-      '<span class="fc-heart">' + icon('music', 22) + '</span>' +
-      '</div>' +
       '</div>';
   }
 
@@ -118,49 +101,24 @@
       });
     });
     out.sort(function (a, b) { return a.n - b.n; });
-    return out.slice(0, 3);
+    return out;
   }
 
   function todayCard() {
-    var list = todayTasks();
-    if (!list.length) return '';
+    var all = todayTasks();
+    if (!all.length) return '';
+    var list = all.slice(0, 3);
     var rows = list.map(function (x) {
       var tag = x.n === 9999 ? '' : (x.n < 0 ? '逾期 ' + (-x.n) + ' 天' : (x.n === 0 ? '今天' : '还有 ' + x.n + ' 天'));
       return '<div class="tc-row" data-ev="' + esc(x.ev.id) + '" data-sub="' + esc(x.t.id) + '">' +
-        '<button class="tc-check"></button>' +
+        '<button class="tc-check" aria-label="完成"></button>' +
         '<div class="grow"><div class="tc-t">' + esc(x.t.title) + '</div>' +
         '<div class="tc-d">' + esc(x.ev.emoji || '✨') + ' ' + esc(x.ev.title) +
         (tag ? ' · ' + tag : '') + '</div></div>' +
         '</div>';
     }).join('');
     return '<div class="today-card" id="todayTasks">' +
-      '<div class="tc-head">' + icon('check', 15) + ' 今天该做什么</div>' + rows + '</div>';
-  }
-
-  function capsuleStrip() {
-    var Box = w.Capsule;
-    if (!Box) return '';
-    var due = Box.dueCount();
-    var cp = Box.nearest();
-    if (due) {
-      return '<div class="cp-entry due" id="cpEntry">' +
-        '<span class="ce-ico heartbeat">💌</span>' +
-        '<div class="grow"><div class="ce-t">有 ' + due + ' 封胶囊可以开启了</div>' +
-        '<div class="ce-d">点开看看过去的你写了什么</div></div>' +
-        '<span class="ce-arrow">' + icon('right', 16) + '</span></div>';
-    }
-    if (!cp) {
-      return '<div class="cp-entry" id="cpEntry">' +
-        '<span class="ce-ico">💌</span>' +
-        '<div class="grow"><div class="ce-t">时间胶囊</div>' +
-        '<div class="ce-d">写一封信给未来的自己，到期才解锁</div></div>' +
-        '<span class="ce-arrow">' + icon('right', 16) + '</span></div>';
-    }
-    return '<div class="cp-entry" id="cpEntry">' +
-      '<span class="ce-ico">' + esc(cp.emoji) + '</span>' +
-      '<div class="grow"><div class="ce-t">时间胶囊 · ' + esc(cp.title) + '</div>' +
-      '<div class="ce-d">还有 ' + Box.daysLeft(cp) + ' 天解封 · 致 ' + esc(cp.to) + '</div></div>' +
-      '<span class="ce-arrow">' + icon('right', 16) + '</span></div>';
+      '<div class="tc-head"><span>待办</span><span class="tc-n">' + all.length + '</span></div>' + rows + '</div>';
   }
 
   function rowHTML(ev) {
@@ -169,9 +127,8 @@
     var dcls = ev.color ? '' : inf.urgency.dcls;
     var colorStyle = ev.color ? ' style="color:' + esc(ev.color) + '"' : '';
     var lunar = Calc.lunarOf(inf.target);
-    var meta = Calc.fmtCNShort(inf.target) + ' ' + Calc.weekdayShort(inf.target) +
-      ' · ' + (lunar.festival || lunar.text);
-    var label = inf.isToday ? '' : (inf.isPast ? '已经' : '还有');
+    var meta = Calc.fmtCNShort(inf.target) +
+      (lunar.festival ? ' · ' + lunar.festival : '');
     var numHTML = inf.isToday
       ? '<span class="n" style="font-size:1.02rem">今天</span>'
       : '<span class="n">' + inf.absDays + '</span><span class="u">天</span>';
@@ -192,23 +149,20 @@
       '<div class="meta">' + meta + '</div>' +
       '</div>' +
       '<div class="days ' + dcls + '"' + colorStyle + '>' +
-      (label ? '<span class="lbl">' + label + '</span>' : '') + numHTML +
+      numHTML +
       '</div>' +
       '</div>' +
       '</div>';
   }
 
   function groupHTML(title, list, key, emptyText) {
-    var isCollapsed = collapsed[key];
     var body = list.length
-      ? '<div class="group-body ' + (isCollapsed ? 'hidden' : '') + '">' + list.map(rowHTML).join('') + '</div>'
-      : '<div class="group-body ' + (isCollapsed ? 'hidden' : '') + '"><div class="empty"><div class="emo">☁️</div><div class="txt">' + emptyText + '</div></div></div>';
+      ? '<div class="group-body">' + list.map(rowHTML).join('') + '</div>'
+      : '<div class="group-body"><div class="empty"><div class="txt">' + emptyText + '</div></div></div>';
     return '<div class="group" data-group="' + key + '">' +
-      '<div class="group-title ' + (isCollapsed ? 'collapsed' : '') + '" data-toggle="' + key + '">' +
-      '<span class="arrow">' + icon('down', 16) + '</span>' +
+      '<div class="group-title">' +
       '<span>' + title + '</span>' +
       '<span class="pill">' + list.length + '</span>' +
-      (key === 'past' ? '' : '<span class="more">左滑</span>') +
       '</div>' + body + '</div>';
   }
 
@@ -227,17 +181,6 @@
       restPct: Math.min(100, Math.max(0, 100 - ratio * 100)),
       elapsedMs: now - start
     };
-  }
-
-  function yearBar() {
-    var s = yearStats();
-    return '<button class="year-bar" id="yearBar" aria-label="查看年度进度详情">' +
-      '<div class="yb-head"><span class="yb-year">' + s.year + ' 这一年</span>' +
-      '<span class="yb-pct">已走过 ' + s.pct.toFixed(0) + '%</span></div>' +
-      '<div class="yb-track"><i style="width:' + s.pct.toFixed(1) + '%"></i></div>' +
-      '<div class="yb-foot">第 ' + s.passed + ' / ' + s.total + ' 天 · 还剩 ' + s.left + ' 天' +
-      '<span class="yb-more">' + icon('right', 12) + '</span></div>' +
-      '</button>';
   }
 
   var yearTimer = null;
@@ -289,13 +232,34 @@
         paint();
         stopYearTimer();
         yearTimer = setInterval(paint, 1000);
-      }
+      },
+      stopYearTimer
     );
+  }
+
+  /* ---------- 渲染 ----------
+     以前每次数据变化都重建 #homeInner 的整棵 DOM：几百个节点一起换掉，
+     入场动画、卡片数字动画全部重播，看起来就是「整页闪一下」。
+     现在按区域比对 HTML，只替换真正变了的那一块，其余节点原地不动。 */
+  var SEC = ['head', 'focus', 'today', 'up', 'past'];
+  var secHTML = { head: '', focus: '', today: '', up: '', past: '' };
+  var secBuilt = false;
+
+  function ensureSections(wrap) {
+    if (secBuilt) return;
+    secBuilt = true;
+    SEC.forEach(function (k) {
+      var node = document.createElement('div');
+      node.className = 'h-sec';
+      node.setAttribute('data-sec', k);
+      wrap.appendChild(node);
+    });
   }
 
   function render() {
     var wrap = $('#homeInner');
     if (!wrap) return;
+    ensureSections(wrap);
     var list = Store.events().filter(function (e) { return !e.archived; });
     var sorted = Calc.sorted(list);
     var upcoming = sorted.filter(function (e) { return !Calc.info(e).isPast; });
@@ -303,34 +267,45 @@
     var focus = focusEvent();
     var t = new Date();
     var lunar = Calc.lunarOf(t);
-    var name = Store.settings().profile.name || '小可爱';
     var capsuleDue = w.Capsule ? w.Capsule.dueCount() : 0;
 
-    wrap.innerHTML =
-      '<div class="page-head">' +
-      '<div>' +
-      '<div class="hello">' + greeting() + '，' + esc(name) + '</div>' +
-      '<div class="sub-line"><span class="sub">' + Calc.fmtCN(t) + ' ' + Calc.weekday(t) + ' · 农历' + esc(lunar.text) + '</span>' +
-      (w.Skin ? w.Skin.chipHTML() : '') + '</div>' +
-      '</div>' +
-      '<div class="head-actions">' +
-      '<button class="capsule-nav" id="homeCapsule" aria-label="打开时间胶囊">' + icon('mail', 16) + '<span>胶囊</span>' +
-      (capsuleDue ? '<b>' + capsuleDue + '</b>' : '') + '</button>' +
-      '<button class="icon-btn plain" id="homeSearch" aria-label="搜索">' + icon('search', 20) + '</button>' +
-      '</div>' +
-      '</div>' +
-      yearBar() +
-      focusHTML(focus) +
-      todayCard() +
-      capsuleStrip() +
-      groupHTML('即将到来', upcoming.slice(0, shownUp), 'upcoming', '还没有安排，点右下角添加一个吧') +
-      (upcoming.length > shownUp ? moreHTML('up', upcoming.length - shownUp) : '') +
-      groupHTML('已经过去', past.slice(0, shownPast), 'past', '这里会记录已经走过的日子') +
-      (past.length > shownPast ? moreHTML('past', past.length - shownPast) : '');
+    var html = {
+      head: '<div class="page-head">' +
+        '<div>' +
+        '<div class="hello">' + Calc.fmtCN(t) + '</div>' +
+        '<div class="sub-line"><span class="sub">' + Calc.weekday(t) + ' · 农历' + esc(lunar.text) + '</span></div>' +
+        '</div>' +
+        '<div class="head-actions">' +
+        '<button class="capsule-nav" id="homeCapsule" aria-label="时间胶囊">' + icon('mail', 19) +
+        (capsuleDue ? '<b>' + capsuleDue + '</b>' : '') + '</button>' +
+        '<button class="icon-btn plain" id="homeSearch" aria-label="搜索">' + icon('search', 20) + '</button>' +
+        '</div>' +
+        '</div>',
+      focus: focusHTML(focus),
+      today: todayCard(),
+      up: groupHTML('即将到来', upcoming.slice(0, shownUp), 'upcoming', '暂无') +
+        (upcoming.length > shownUp ? moreHTML('up', upcoming.length - shownUp) : ''),
+      past: groupHTML('已经过去', past.slice(0, shownPast), 'past', '暂无') +
+        (past.length > shownPast ? moreHTML('past', past.length - shownPast) : '')
+    };
 
-    bind();
-    if (w.Skin) w.Skin.applyHome();
-    startTick();
+    var changed = false;
+    for (var i = 0; i < SEC.length; i++) {
+      var k = SEC[i];
+      if (secHTML[k] === html[k]) continue;
+      var node = wrap.querySelector('[data-sec="' + k + '"]');
+      if (!node) continue;
+      node.innerHTML = html[k];
+      secHTML[k] = html[k];
+      changed = true;
+    }
+
+    // 被换掉的那一行如果正滑开着，句柄要放掉，别指向已经从文档里移除的节点
+    if (openRow && !document.body.contains(openRow)) openRow = null;
+    bindRows();
+    if (changed && w.Skin) w.Skin.applyHome();
+    // 主卡片没变时就别重启秒表：否则每次局部刷新都会把计时重置一下
+    if (changed || !tickTimer) startTick();
   }
 
   function startTick() {
@@ -434,129 +409,126 @@
       ' 个（还有 ' + left + ' 个）</button>';
   }
 
-  function bind() {
-    var list = Store.events().filter(function (e) { return !e.archived; });
-    Array.prototype.forEach.call($$('#homeInner [data-more]'), function (b) {
-      b.onclick = function () {
-        if (b.getAttribute('data-more') === 'up') shownUp += 40;
-        else shownPast += 40;
-        render();
-      };
+  /* ---------- 交互 ----------
+     事件统一委托在 #homeInner 上：局部刷新换掉的只是子节点，监听不会丢，
+     也不会因为每次重绘都 addEventListener 而叠出好几份。 */
+  var delegated = false;
+
+  function bindRows() {
+    if (!delegated) {
+      var wrap = $('#homeInner');
+      if (!wrap) return;
+      delegated = true;
+      wrap.addEventListener('click', onHomeClick);
+      bindPullSearch();
+    }
+    $$('#homeInner .swipe-wrap').forEach(function (el) {
+      if (el.__swipe) return;
+      el.__swipe = true;
+      bindSwipe(el);
     });
-    var cpEntry = $('#cpEntry');
-    if (cpEntry) cpEntry.onclick = function () { w.Capsule.openList(); };
-    var cpNav = $('#homeCapsule');
-    if (cpNav) cpNav.onclick = function () { w.Capsule.openList(); };
-    var ybar = $('#yearBar');
-    if (ybar) ybar.onclick = openYear;
-    var sb = $('#homeSearch');
-    if (sb) sb.onclick = function () { if (w.Search) w.Search.open(); };
-    var chip = $('#skinChip');
-    if (chip) chip.onclick = function () { if (w.Skin) w.Skin.picker(); };
-    var tc = $('#todayTasks');
-    if (tc) {
-      Array.prototype.forEach.call(tc.querySelectorAll('.tc-row'), function (row) {
-        row.querySelector('.tc-check').onclick = function (e) {
-          e.stopPropagation();
-          var evId = row.getAttribute('data-ev');
-          var subId = row.getAttribute('data-sub');
-          var ev = Store.get(evId);
-          if (!ev) return;
-          var list = (ev.subtasks || []).map(function (t) {
-            return t.id === subId ? { id: t.id, title: t.title, done: true, due: t.due || '', parent: t.parent || '' } : t;
-          });
-          Store.update(evId, { subtasks: list });
-          UI.haptic(10);
-          UI.toast('完成一件 ♪');
-          render();
-        };
-        row.onclick = function () {
-          w.Detail.open(row.getAttribute('data-ev'));
-        };
+  }
+
+  function completeTask(row) {
+    if (!row) return;
+    var evId = row.getAttribute('data-ev');
+    var subId = row.getAttribute('data-sub');
+    var ev = Store.get(evId);
+    if (!ev) return;
+    var list = (ev.subtasks || []).map(function (t) {
+      return t.id === subId ? { id: t.id, title: t.title, done: true, due: t.due || '', parent: t.parent || '' } : t;
+    });
+    Store.update(evId, { subtasks: list });
+    UI.haptic(10);
+    UI.toast('已完成');
+    render();
+  }
+
+  function togglePrecise() {
+    var v = !Store.settings().preciseHome;
+    Store.setSetting('preciseHome', v);
+    UI.toast(v ? '已切换为精确时间' : '已切换为仅天数');
+    render();
+  }
+
+  function doAction(btn) {
+    var wrapEl = btn.closest('.swipe-wrap');
+    var id = wrapEl.getAttribute('data-id');
+    var ev = Store.get(id);
+    if (!ev) return;
+    var act = btn.getAttribute('data-act');
+    if (act === 'edit') {
+      closeOpenRow();
+      Editor.open(id);
+    } else if (act === 'pin') {
+      var pinned = Store.togglePin(id);
+      UI.toast(pinned ? '已置顶' : '已取消置顶');
+      if (pinned) {
+        var r = wrapEl.getBoundingClientRect();
+        UI.starBurst(r.left + r.width / 2, r.top + 20);
+      }
+      closeOpenRow();
+      render();
+    } else if (act === 'del') {
+      UI.confirm({
+        title: '删除这个日子？',
+        text: '「' + ev.title + '」删除后无法恢复，可以去“我的-数据备份”先备份。',
+        ok: '删除', danger: true
+      }).then(function (ok) {
+        if (!ok) return;
+        Native2.clearEvent(ev);
+        Store.remove(id);
+        closeOpenRow();
+        render();
+        UI.toast('已删除');
       });
     }
-    $$('#homeInner .swipe-wrap').forEach(bindSwipe);
+  }
 
-    $$('#homeInner .group-title').forEach(function (t) {
-      t.onclick = function () {
-        var key = t.getAttribute('data-toggle');
-        collapsed[key] = !collapsed[key];
-        t.classList.toggle('collapsed', collapsed[key]);
-        var body = t.parentNode.querySelector('.group-body');
-        if (body) body.classList.toggle('hidden', collapsed[key]);
-      };
-    });
+  function onHomeClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
 
-    $$('#homeInner .event-row').forEach(function (row) {
-      row.addEventListener('click', function (e) {
-        var wrapEl = row.parentNode;
-        if (wrapEl.classList.contains('open')) {
-          closeOpenRow();
-          return;
-        }
-        var id = wrapEl.getAttribute('data-id');
-        if (id) Detail.open(id);
-      });
-    });
+    var act = t.closest('.swipe-actions button[data-act]');
+    if (act) { doAction(act); return; }
 
-    $$('#homeInner .swipe-actions button').forEach(function (btn) {
-      btn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var wrapEl = btn.closest('.swipe-wrap');
-        var id = wrapEl.getAttribute('data-id');
-        var ev = Store.get(id);
-        if (!ev) return;
-        var act = btn.getAttribute('data-act');
-        if (act === 'edit') {
-          closeOpenRow();
-          Editor.open(id);
-        } else if (act === 'pin') {
-          var pinned = Store.togglePin(id);
-          UI.toast(pinned ? '已置顶 ♪' : '已取消置顶');
-          if (pinned) {
-            var r = btn.closest('.swipe-wrap').getBoundingClientRect();
-            UI.starBurst(r.left + r.width / 2, r.top + 20);
-          }
-          closeOpenRow();
-          render();
-        } else if (act === 'del') {
-          UI.confirm({
-            title: '删除这个日子？',
-            text: '「' + ev.title + '」删除后无法恢复，可以去“我的-数据备份”先备份。',
-            ok: '删除', danger: true
-          }).then(function (ok) {
-            if (!ok) return;
-            Native2.clearEvent(ev);
-            Store.remove(id);
-            closeOpenRow();
-            render();
-            UI.toast('已删除');
-          });
-        }
-      });
-    });
+    var check = t.closest('.tc-check');
+    if (check) { completeTask(check.closest('.tc-row')); return; }
 
-    var card = $('#focusCard');
+    var tcRow = t.closest('.tc-row');
+    if (tcRow) { Detail.open(tcRow.getAttribute('data-ev')); return; }
+
+    var more = t.closest('[data-more]');
+    if (more) {
+      if (more.getAttribute('data-more') === 'up') shownUp += 40;
+      else shownPast += 40;
+      render();
+      return;
+    }
+
+    if (t.closest('#focusMode')) { togglePrecise(); return; }
+
+    if (t.closest('#homeCapsule')) {
+      if (w.Capsule) w.Capsule.openList();
+      return;
+    }
+    if (t.closest('#homeSearch')) { if (w.Search) w.Search.open(); return; }
+
+    var rowEl = t.closest('.event-row');
+    if (rowEl) {
+      var wrapEl = rowEl.parentNode;
+      if (wrapEl.classList.contains('open')) { closeOpenRow(); return; }
+      var id = wrapEl.getAttribute('data-id');
+      if (id) Detail.open(id);
+      return;
+    }
+
+    var card = t.closest('#focusCard');
     if (card) {
-      card.addEventListener('click', function (e) {
-        if (e.target.closest('#focusMode')) return;
-        var id = card.getAttribute('data-id');
-        if (id) Detail.open(id);
-        else Editor.open(null);
-      });
+      var cid = card.getAttribute('data-id');
+      if (cid) Detail.open(cid);
+      else Editor.open(null);
     }
-    var modeBtn = $('#focusMode');
-    if (modeBtn) {
-      modeBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        var v = !Store.settings().preciseHome;
-        Store.setSetting('preciseHome', v);
-        UI.toast(v ? '已切换为精确时间' : '已切换为仅天数');
-        render();
-      });
-    }
-
-    bindPullSearch();
   }
 
   /* 首页顶部下拉 -> 打开搜索 */
@@ -589,5 +561,5 @@
     page.addEventListener('touchend', function () { pulling = false; });
   }
 
-  w.Home = { render: render, focusEvent: focusEvent, tint: tint, setVisible: setVisible };
+  w.Home = { render: render, focusEvent: focusEvent, tint: tint, setVisible: setVisible, openYear: openYear };
 })(window);

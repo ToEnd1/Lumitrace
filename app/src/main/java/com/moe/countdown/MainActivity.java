@@ -25,6 +25,8 @@ import android.os.Vibrator;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.Display;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -36,7 +38,10 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -55,6 +60,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout root;
     private FrameLayout frame;
+    private long lastRendererCrashAt = 0;
+    private int rendererCrashCount = 0;
     private static final String UPDATE_URL = "https://37rnn4ljbto3gh8kkjv.traesite.cn/version.json";
     private ValueCallback<Uri[]> fileCallback;
     private boolean pageReady = false;
@@ -71,17 +78,70 @@ public class MainActivity extends Activity {
         Reminders.ensurePeriodic(this);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#FAF7F2"));
+        root.setBackgroundColor(pageBg());
         setContentView(root);
 
         createWeb();
+        applyHighRefreshRate();
         handleIntent(getIntent());
+    }
+
+    /**
+     * 把窗口刷新率提到这块屏幕支持的最高值（120Hz 屏就是 120Hz）。
+     * <p>
+     * Android 默认会给普通应用分配 60Hz 的显示模式，WebView 再快也只能按 60 帧出图，
+     * 所以这里显式挑「和当前分辨率相同、刷新率最高」的显示模式，并给一个刷新率偏好提示。
+     * 只在 90Hz 以上才处理；退到后台立刻交还给系统，避免待机时白白耗电。
+     */
+    @SuppressWarnings("deprecation")
+    private void applyHighRefreshRate() {
+        try {
+            Display display = getWindowManager().getDefaultDisplay();
+            if (display == null) return;
+            Display.Mode current = display.getMode();
+            if (current == null) return;
+            Display.Mode best = current;
+            for (Display.Mode mode : display.getSupportedModes()) {
+                // 只比较同分辨率的模式，避免为了高刷把屏幕降到低分辨率
+                if (mode.getPhysicalWidth() == current.getPhysicalWidth()
+                        && mode.getPhysicalHeight() == current.getPhysicalHeight()
+                        && mode.getRefreshRate() > best.getRefreshRate()) {
+                    best = mode;
+                }
+            }
+            float rate = best.getRefreshRate();
+            if (rate < 90f) return;
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            boolean changed = false;
+            // preferredDisplayModeId 是真正决定显示模式的；preferredRefreshRate 只是辅助提示
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && lp.preferredDisplayModeId != best.getModeId()) {
+                lp.preferredDisplayModeId = best.getModeId();
+                changed = true;
+            }
+            if (Math.abs(lp.preferredRefreshRate - rate) > 0.1f) {
+                lp.preferredRefreshRate = rate;
+                changed = true;
+            }
+            if (changed) getWindow().setAttributes(lp);
+        } catch (Throwable ignored) { }
+    }
+
+    /** 退到后台把刷新率选择交还系统 */
+    @SuppressWarnings("deprecation")
+    private void releaseHighRefreshRate() {
+        try {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            if (lp.preferredDisplayModeId == 0 && lp.preferredRefreshRate == 0f) return;
+            lp.preferredDisplayModeId = 0;
+            lp.preferredRefreshRate = 0f;
+            getWindow().setAttributes(lp);
+        } catch (Throwable ignored) { }
     }
 
     /** 建（或重建）界面用的 WebView：首次启动和渲染进程被系统回收后都走这里 */
     private void createWeb() {
         frame = new FrameLayout(this);
-        frame.setBackgroundColor(Color.parseColor("#FAF7F2"));
+        frame.setBackgroundColor(pageBg());
         web = new WebView(this);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -108,7 +168,7 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setLongClickable(false);
         web.setHapticFeedbackEnabled(false);
-        web.setBackgroundColor(Color.parseColor("#FAF7F2"));
+        web.setBackgroundColor(pageBg());
 
         web.addJavascriptInterface(new Bridge(), "Native");
 
@@ -143,6 +203,17 @@ public class MainActivity extends Activity {
                     }
                 } catch (Throwable ignored) { }
                 // 数据都在 localStorage / IndexedDB 里，重新加载即可恢复
+                if (crashed) {
+                    long now = System.currentTimeMillis();
+                    // 60 秒内连续崩溃才算同一轮，隔久了重新计数
+                    rendererCrashCount = (now - lastRendererCrashAt < 60000) ? rendererCrashCount + 1 : 1;
+                    lastRendererCrashAt = now;
+                }
+                // 连崩三次说明自动重载也救不回来，停下来让用户手动决定，别陷入无限重启
+                if (rendererCrashCount >= 3) {
+                    showRecovery();
+                    return true;
+                }
                 recreateWeb();
                 if (crashed) {
                     Toast.makeText(MainActivity.this, "界面刚才出了点状况，已经重新载入",
@@ -187,6 +258,90 @@ public class MainActivity extends Activity {
         frame = null;
         web = null;
         createWeb();
+    }
+
+    /**
+     * 渲染进程反复崩溃时的兜底界面。
+     * 不再自动重载（否则会陷入「崩 → 重载 → 再崩」的死循环），给用户一个明确出口。
+     * 数据都在 localStorage / IndexedDB，重新加载即可恢复，不会丢。
+     */
+    private void showRecovery() {
+        pageReady = false;
+        try {
+            if (web != null) {
+                web.removeJavascriptInterface("Native");
+                web.destroy();
+            }
+        } catch (Throwable ignored) { }
+        web = null;
+        frame = null;
+        if (root == null) return;
+        root.removeAllViews();
+
+        final int bg = pageBg();
+        boolean dark = (((bg >> 16) & 0xff) * 299 + ((bg >> 8) & 0xff) * 587 + (bg & 0xff) * 114) < 128000;
+        int fg = Color.parseColor(dark ? "#F2EDE7" : "#3F4B52");
+        float d = getResources().getDisplayMetrics().density;
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(bg);
+        int pad = (int) (30 * d);
+        box.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText("界面没能正常加载");
+        title.setTextSize(18f);
+        title.setTextColor(fg);
+        title.setGravity(Gravity.CENTER);
+        box.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("日子都还在本机，重新加载就能恢复。");
+        sub.setTextSize(14f);
+        sub.setTextColor(fg);
+        sub.setAlpha(0.66f);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.topMargin = (int) (10 * d);
+        box.addView(sub, sp);
+
+        Button retry = new Button(this);
+        retry.setText("重新加载");
+        retry.setAllCaps(false);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bp.topMargin = (int) (22 * d);
+        retry.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                rendererCrashCount = 0;
+                lastRendererCrashAt = 0;
+                if (root != null) root.removeAllViews();
+                createWeb();
+            }
+        });
+        box.addView(retry, bp);
+
+        root.addView(box, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        // 内存吃紧时让页面把图片 dataURL 与飘落画布放掉，数据本体还在 IndexedDB
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            evalJs("window.__lowMem&&window.__lowMem()");
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        evalJs("window.__lowMem&&window.__lowMem()");
     }
 
     @Override
@@ -249,9 +404,13 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        // 先停加载、把 WebView 从容器里摘下来再 destroy，否则容易报 "destroy while attached" 并漏内存
         if (web != null) {
-            web.removeJavascriptInterface("Native");
-            web.destroy();
+            try { web.stopLoading(); } catch (Throwable ignored) { }
+            try { if (frame != null) frame.removeAllViews(); } catch (Throwable ignored) { }
+            try { web.removeJavascriptInterface("Native"); } catch (Throwable ignored) { }
+            try { web.destroy(); } catch (Throwable ignored) { }
+            web = null;
         }
         super.onDestroy();
     }
@@ -263,6 +422,8 @@ public class MainActivity extends Activity {
         if (web != null) {
             try { web.onResume(); } catch (Throwable ignored) { }
         }
+        // 从后台回来重新申请高刷：有些系统会在切后台时把显示模式改回 60Hz
+        applyHighRefreshRate();
         // 从「安装未知应用」等设置页回来时，让前端知道可以继续了
         if (pageReady) {
             web.postDelayed(new Runnable() {
@@ -280,6 +441,7 @@ public class MainActivity extends Activity {
         if (web != null) {
             try { web.onPause(); } catch (Throwable ignored) { }
         }
+        releaseHighRefreshRate();
         super.onPause();
     }
 
@@ -308,6 +470,24 @@ public class MainActivity extends Activity {
         });
     }
 
+    /**
+     * 页面底色：由前端 setBars 时一并写进来并持久化。
+     * 冷启动、WebView 重建、滚到边缘时都用这个颜色，深色模式就不会先闪一下米白。
+     */
+    private int pageBg() {
+        return getSharedPreferences("ui", MODE_PRIVATE)
+                .getInt("pageBg", Color.parseColor("#FAF7F2"));
+    }
+
+    private void paintPageBg(int color) {
+        try {
+            getSharedPreferences("ui", MODE_PRIVATE).edit().putInt("pageBg", color).apply();
+        } catch (Throwable ignored) { }
+        if (root != null) root.setBackgroundColor(color);
+        if (frame != null) frame.setBackgroundColor(color);
+        if (web != null) web.setBackgroundColor(color);
+    }
+
     private void setBars(String hex, final boolean darkIcons) {
         final int color;
         try {
@@ -321,6 +501,7 @@ public class MainActivity extends Activity {
                 Window w = getWindow();
                 w.setStatusBarColor(color);
                 w.setNavigationBarColor(color);
+                paintPageBg(color);
                 View decor = w.getDecorView();
                 int flags = decor.getSystemUiVisibility();
                 if (darkIcons) {
@@ -371,8 +552,12 @@ public class MainActivity extends Activity {
                 Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
                 if (uri == null) return null;
                 OutputStream os = getContentResolver().openOutputStream(uri);
+                if (os == null) {
+                    getContentResolver().delete(uri, null, null);
+                    return null;
+                }
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
-                if (os != null) os.close();
+                os.close();
                 v.clear();
                 v.put(MediaStore.Images.Media.IS_PENDING, 0);
                 getContentResolver().update(uri, v, null, null);
@@ -395,6 +580,20 @@ public class MainActivity extends Activity {
         try {
             File dir = new File(getCacheDir(), "share");
             if (!dir.exists()) dir.mkdirs();
+            // 分享图一张就好几 MB，只留最近 8 张，别让缓存目录无限长
+            File[] olds = dir.listFiles();
+            if (olds != null && olds.length >= 8) {
+                java.util.Arrays.sort(olds, new java.util.Comparator<File>() {
+                    @Override
+                    public int compare(File a, File b) {
+                        return Long.compare(a.lastModified(), b.lastModified());
+                    }
+                });
+                for (int i = 0; i <= olds.length - 8; i++) {
+                    //noinspection ResultOfMethodCallIgnored
+                    olds[i].delete();
+                }
+            }
             File f = new File(dir, name + ".png");
             FileOutputStream fos = new FileOutputStream(f);
             bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
@@ -456,7 +655,12 @@ public class MainActivity extends Activity {
                 return;
             }
             try {
-                Uri uri = Uri.parse("content://" + ShareProvider.AUTHORITY + "/" + name + ".png");
+                // 用 Builder 编码路径：中文文件名直接拼字符串会变成非法 URI
+                Uri uri = new Uri.Builder()
+                        .scheme("content")
+                        .authority(ShareProvider.AUTHORITY)
+                        .appendPath(name + ".png")
+                        .build();
                 Intent i = new Intent(Intent.ACTION_SEND);
                 i.setType("image/png");
                 i.putExtra(Intent.EXTRA_STREAM, uri);

@@ -131,21 +131,13 @@
   }
 
   /* ---------- 首页顶部小标签 ---------- */
-  function chipHTML() {
-    var c = current();
-    return '<button class="skin-chip" id="skinChip" style="--sk-a:' + c.skin.a + ';--sk-ac:' + c.skin.accent + '">' +
-      '<span class="sk-emo">' + c.skin.emoji + '</span>' +
-      '<span>今日 · ' + esc(c.name) + '</span>' +
-      (c.manual ? '<span class="sk-manual">已选</span>' : '') +
-      '</button>';
-  }
-
   /* ---------- 飘落装饰 ---------- */
-  var cv = null, ctx = null, parts = [], raf = 0, last = 0, seededFor = '', decoGlyph = '';
+  var cv = null, ctx = null, parts = [], raf = 0, last = 0, lastPaint = 0, seededFor = '', decoGlyph = '';
 
   function seed() {
     parts = [];
-    for (var i = 0; i < 20; i++) {
+    // 14 个就够了：每个都要 fillText 一次，数量翻倍最容易让低端机掉帧
+    for (var i = 0; i < 14; i++) {
       parts.push({
         x: Math.random(), y: Math.random(),
         size: 12 + Math.random() * 12,
@@ -162,6 +154,8 @@
   function startDeco(page, s) {
     var anim = (!Store || Store.settings().anim !== false);
     if (!anim || !s.deco) return;
+    // 简洁模式不要这层飘落装饰，也别建画布、别起渲染循环
+    if (document.documentElement.getAttribute('data-ui') === 'simple') return;
     if (!cv) {
       cv = document.createElement('canvas');
       cv.id = 'skinSky';
@@ -170,7 +164,7 @@
     if (cv.parentNode !== page) page.insertBefore(cv, page.firstChild);
 
     var band = Math.min(440, Math.round((w.innerHeight || 640) * 0.62));
-    var dpr = Math.min(2, w.devicePixelRatio || 1);
+    var dpr = Math.min(1.5, w.devicePixelRatio || 1);
     var width = page.clientWidth || (w.innerWidth || 360);
     if (cv.width !== Math.round(width * dpr) || cv.height !== Math.round(band * dpr)) {
       cv.width = Math.round(width * dpr);
@@ -185,6 +179,7 @@
     decoGlyph = s.deco;
     if (!raf) {
       last = 0;
+      lastPaint = 0;
       raf = w.requestAnimationFrame(loop);
     }
   }
@@ -193,56 +188,82 @@
     raf = 0;
     var page = document.querySelector('#page-home');
     if (!page || !ctx || !cv || !cv.parentNode) return;
+    var visible = page.classList.contains('active') && !document.hidden &&
+      document.documentElement.getAttribute('data-ui') !== 'simple' &&
+      !document.documentElement.classList.contains('is-scrolling') &&
+      !document.documentElement.classList.contains('has-screen') &&
+      !document.documentElement.classList.contains('overlay-open') &&
+      page.scrollTop < (cv.height || 0);
+    // 不在首页 / 被页面盖住 / 抽屉打开 / 在滑动 / 已经滚过画布：先不画
+    if (!visible) {
+      w.setTimeout(function () {
+        if (!raf && cv && cv.parentNode) raf = w.requestAnimationFrame(loop);
+      }, 400);
+      return;
+    }
+    // 飘落装饰本身很慢，不需要跟着 120Hz 重画；限到 ~30fps，把帧预算留给滚动和交互
+    if (lastPaint && ts - lastPaint < 33) {
+      raf = w.requestAnimationFrame(loop);
+      return;
+    }
+    lastPaint = ts;
     if (!last) last = ts;
     var dt = Math.min(0.05, (ts - last) / 1000);
     last = ts;
 
-    var W = cv.width / (Math.min(2, w.devicePixelRatio || 1));
-    var H = cv.height / (Math.min(2, w.devicePixelRatio || 1));
-    var dpr = Math.min(2, w.devicePixelRatio || 1);
+    var dpr = Math.min(1.5, w.devicePixelRatio || 1);
+    var W = cv.width / dpr;
+    var H = cv.height / dpr;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // 只在首页可见时绘制，避免后台空转
-    var visible = page.classList.contains('active') && !document.hidden;
-    if (visible) {
-      for (var i = 0; i < parts.length; i++) {
-        var p = parts[i];
-        p.y += (p.vy * dt) / H;
-        p.ph += dt * 1.4;
-        p.rot += p.vr * dt;
-        if (p.y > 1.08) { p.y = -0.08; p.x = Math.random(); }
-        var x = p.x * W + Math.sin(p.ph) * p.sway;
-        var y = p.y * H;
-        ctx.save();
-        ctx.globalAlpha = p.alpha;
-        ctx.translate(x, y);
-        ctx.rotate(p.rot);
-        ctx.font = p.size + 'px serif';
-        ctx.fillText(decoGlyph, 0, 0);
-        ctx.restore();
-      }
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      p.y += (p.vy * dt) / H;
+      p.ph += dt * 1.4;
+      p.rot += p.vr * dt;
+      if (p.y > 1.08) { p.y = -0.08; p.x = Math.random(); }
+      var x = p.x * W + Math.sin(p.ph) * p.sway;
+      var y = p.y * H;
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(x, y);
+      ctx.rotate(p.rot);
+      ctx.font = p.size + 'px serif';
+      ctx.fillText(decoGlyph, 0, 0);
+      ctx.restore();
     }
-    if (visible) {
-      raf = w.requestAnimationFrame(loop);
-    } else {
-      // 不在首页或 App 退到后台：半秒后再看一眼，不再每帧空转
-      w.setTimeout(function () {
-        if (!raf && cv && cv.parentNode) raf = w.requestAnimationFrame(loop);
-      }, 500);
-    }
+    raf = w.requestAnimationFrame(loop);
   }
 
   function applyHome() {
     var page = document.querySelector('#page-home');
     if (!page) return;
+    // 简洁模式：把画布和渲染循环一起收掉，不占合成也不占 CPU
+    if (document.documentElement.getAttribute('data-ui') === 'simple') {
+      if (raf) { w.cancelAnimationFrame(raf); raf = 0; }
+      if (cv && cv.parentNode) cv.parentNode.removeChild(cv);
+      return;
+    }
     var s = current();
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
     page.style.background = dark ? '' : 'linear-gradient(180deg, ' + s.skin.a + ' 0%, ' + s.skin.b + ' 40%, #FAF7F2 82%)';
+    // 关掉动效时保留渐变底色，但把飘落画布收掉，别让它在后台继续画
+    if (Store.settings().anim === false) {
+      if (raf) { w.cancelAnimationFrame(raf); raf = 0; }
+      if (cv && cv.parentNode) cv.parentNode.removeChild(cv);
+      return;
+    }
     startDeco(page, { key: s.key, deco: s.skin.deco });
+  }
+
+  /* 释放画布与循环：低内存或切到简洁模式时调用，下次 applyHome 会重新建 */
+  function release() {
+    if (raf) { w.cancelAnimationFrame(raf); raf = 0; }
+    if (cv && cv.parentNode) cv.parentNode.removeChild(cv);
   }
 
   /* ---------- 皮肤选择 ---------- */
@@ -305,8 +326,8 @@
 
   w.Skin = {
     current: current,
-    chipHTML: chipHTML,
     applyHome: applyHome,
+    release: release,
     picker: picker,
     refresh: refresh,
     ALL: ALL

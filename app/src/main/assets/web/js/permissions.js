@@ -63,7 +63,7 @@
 
   var screenEl = null;
   function refreshAll() {
-    if (!screenEl) return;
+    if (!screenEl || screenEl.__closed || !screenEl.parentNode) return;
     var box = screenEl.querySelector('#permRows');
     if (box) box.innerHTML = rowsHTML();
     bind(screenEl);
@@ -97,10 +97,13 @@
       '</div>' +
       '</div>';
 
-    screenEl = UI.openScreen(html, function (root) {
-      $('#permBack', root).onclick = function () { screenEl = null; UI.closeScreen(root); };
-      bind(root);
+    var root = UI.openScreen(html, function (s) {
+      $('#permBack', s).onclick = function () { UI.closeScreen(s); };
+      bind(s);
+    }, {
+      close: function (s) { if (screenEl === s) screenEl = null; }
     });
+    screenEl = root;
   }
 
   w.Permissions = { open: open, refresh: refreshAll };

@@ -27,6 +27,7 @@
     font: 'round',         // round | system
     fontSize: 'md',        // sm | md | lg
     anim: true,
+    ui: 'story',           // story | simple：默认带流光，简洁模式只留数字
     preciseHome: false,    // 首页焦点卡显示精确时间
     profile: { name: '小可爱', sign: '记录每一个重要的日子', avatar: '🐰' },
     lock: { enabled: false, pwd: '' },
@@ -266,16 +267,17 @@
     if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
     var ok = true;
     if (dirtyMeta) {
-      ok = write(META, metaPayload()) && ok;
-      dirtyMeta = false;
+      if (write(META, metaPayload())) dirtyMeta = false;
+      else ok = false;
     }
     for (var id in dirtyEv) {
       if (!Object.prototype.hasOwnProperty.call(dirtyEv, id)) continue;
       var ev = get(id);
-      if (ev) ok = write(EV + id, JSON.stringify(ev)) && ok;
-      else drop(EV + id);
+      if (!ev) { drop(EV + id); delete dirtyEv[id]; continue; }
+      // 写失败（比如存储快满）就先留着脏标记，下次变更或 flushNow 还会再试，别悄悄丢数据
+      if (write(EV + id, JSON.stringify(ev))) delete dirtyEv[id];
+      else ok = false;
     }
-    dirtyEv = {};
     return ok;
   }
 
@@ -373,12 +375,30 @@
     return null;
   }
 
+  /* 导入 / 老数据里可能出现 2026-02-31、空字符串这类坏日期。
+     以前会一路传到 Calc，最后首页显示 "NaN 天"，这里统一兜成今天。 */
+  function isDateStr(v) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v == null ? '' : v).trim());
+    if (!m) return '';
+    var y = +m[1], mo = +m[2], d = +m[3];
+    var dt = new Date(y, mo - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+    return y + '-' + (mo < 10 ? '0' + mo : mo) + '-' + (d < 10 ? '0' + d : d);
+  }
+
+  function fixDate(v) { return isDateStr(v) || iso(new Date()); }
+
+  function validLunar(l) {
+    return !!l && typeof l === 'object' &&
+      l.y >= 1900 && l.y <= 2099 && l.m >= 1 && l.m <= 12 && l.d >= 1 && l.d <= 30;
+  }
+
   function normalize(e) {
     var o = {
       id: e.id || uid(),
       title: String(e.title || '').trim() || '未命名日子',
       emoji: e.emoji || '✨',
-      date: e.date,
+      date: fixDate(e.date),
       cal: e.cal === 'lunar' ? 'lunar' : 'solar',
       lunar: e.lunar || null,
       repeat: e.repeat || 'none',
@@ -401,9 +421,10 @@
       card: e.card || { tag: true, lunar: true, blessing: true, meta: true, radius: 26, opacity: 1 },
       createdAt: e.createdAt || Date.now()
     };
-    if (o.cal === 'lunar' && !o.lunar) {
-      var p = String(o.date).split('-');
+    if (o.cal === 'lunar' && !validLunar(o.lunar)) {
+      var p = o.date.split('-');
       o.lunar = w.Lunar.solarToLunar(+p[0], +p[1], +p[2]);
+      if (!validLunar(o.lunar)) { o.cal = 'solar'; o.lunar = null; }
     }
     return o;
   }
@@ -480,7 +501,7 @@
       content: String(c.content || ''),
       emoji: c.emoji || '💌',
       grad: c.grad || 'g1',
-      openAt: c.openAt || iso(addDays(new Date(), 365)),
+      openAt: isDateStr(c.openAt) || iso(addDays(new Date(), 365)),
       createdAt: c.createdAt || Date.now(),
       openedAt: c.openedAt || 0,
       eventId: c.eventId || '',

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 下载并安装 Android SDK 命令行工具、platform-tools、android-35、build-tools 35
 set -e
-export JAVA_HOME=/root/.local/share/mise/installs/java/17.0.20+101
+export JAVA_HOME=$(ls -d /root/.local/share/mise/installs/java/17* 2>/dev/null | head -1)
 SDK=/opt/android-sdk
 TOOLS_ZIP=/tmp/cmdline-tools.zip
 
@@ -10,6 +10,7 @@ if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
   curl -sSL -o "$TOOLS_ZIP" https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
   rm -rf "$SDK/cmdline-tools/latest" /tmp/cmdline-tools
   unzip -q -o "$TOOLS_ZIP" -d /tmp/cmdline-tools
+  mkdir -p "$SDK/cmdline-tools"
   mv /tmp/cmdline-tools/cmdline-tools "$SDK/cmdline-tools/latest"
 fi
 

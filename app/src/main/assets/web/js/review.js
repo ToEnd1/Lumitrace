@@ -210,7 +210,7 @@
 
   /* ---------- 页面 ---------- */
   function open() {
-    if (screen) { UI.closeScreen(screen); screen = null; }
+    if (screen) UI.closeScreen(screen);
 
     var html = '<div class="screen-head">' +
       '<button class="icon-btn plain" id="rvBack">' + icon('back', 20) + '</button>' +
@@ -222,11 +222,15 @@
       '<button class="btn btn-primary" id="rvShare">' + icon('share', 18) + '分享</button>' +
       '</div>';
 
-    screen = UI.openScreen(html, function (root) {
-      canvas = $('#rvCanvas', root);
-      $('#rvBack', root).onclick = function () { UI.closeScreen(screen); screen = null; };
+    var root = UI.openScreen(html, function (s) {
+      screen = s;
+      s.__alive = true;
+      canvas = $('#rvCanvas', s);
+      s.__mainCanvas = canvas;
+      $('#rvBack', s).onclick = function () { UI.closeScreen(s); };
 
       function paint() {
+        if (s.__closed || !s.__alive) return;
         var m = model();
         canvas.width = W;
         canvas.height = heightOf(m);
@@ -246,17 +250,30 @@
         try { return canvas.toDataURL('image/png'); } catch (e) { return ''; }
       }
 
-      $('#rvSave', root).onclick = function () {
+      $('#rvSave', s).onclick = function () {
         var d = url();
         if (!d) { UI.toast('长图还没准备好'); return; }
         w.Native2.saveImage(d, '年度回顾-' + new Date().getFullYear());
       };
-      $('#rvShare', root).onclick = function () {
+      $('#rvShare', s).onclick = function () {
         var d = url();
         if (!d) { UI.toast('长图还没准备好'); return; }
         w.Native2.shareImage(d, '年度回顾-' + new Date().getFullYear());
       };
+    }, {
+      close: function (s) {
+        s.__alive = false;
+        if (screen === s) { screen = null; canvas = null; }
+      },
+      dispose: function (s) {
+        if (s.__mainCanvas) {
+          s.__mainCanvas.width = 1;
+          s.__mainCanvas.height = 1;
+        }
+        s.__mainCanvas = null;
+      }
     });
+    screen = root;
   }
 
   w.Review = { open: open };

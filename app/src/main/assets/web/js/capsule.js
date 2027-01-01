@@ -6,7 +6,6 @@
   var $ = UI.$, esc = UI.esc, icon = UI.icon;
 
   var listScreen = null;
-  var clockCtl = null;
 
   var EMOJIS = ['💌', '🌱', '🌙', '⭐️', '🎓', '💗', '🍀', '🎈', '📮', '🕰️', '🌊', '☁️'];
 
@@ -94,11 +93,15 @@
       '<div id="cpListBody"></div>' +
       '<div class="cp-bar"><button class="btn btn-primary" id="cpNew">' + icon('plus', 18) + ' 写一封</button></div>';
 
-    listScreen = UI.openScreen(html, function (root) {
-      $('#cpBack', root).onclick = function () { listScreen = null; UI.closeScreen(root); };
-      $('#cpNew', root).onclick = function () { openEditor(null); };
-      paintList(root);
+    var root = UI.openScreen(html, function (s) {
+      $('#cpBack', s).onclick = function () { UI.closeScreen(s); };
+      $('#cpNew', s).onclick = function () { openEditor(null); };
+      paintList(s);
+    }, {
+      resume: function (s) { if (listScreen === s) paintList(s); },
+      close: function (s) { if (listScreen === s) listScreen = null; }
     });
+    listScreen = root;
   }
 
   /* ---------- 查看 / 开启 ---------- */
@@ -158,22 +161,29 @@
       '</div>';
   }
 
+  function stopViewClock(root) {
+    if (root && root.__cpClock) { root.__cpClock.stop(); root.__cpClock = null; }
+  }
+
+  function startViewClock(root, cp) {
+    stopViewClock(root);
+    var holder = root.querySelector('#cpClock');
+    if (!holder || root.__closed) return;
+    if (!holder.firstChild) holder.innerHTML = w.Clock.markup();
+    root.__cpClock = w.Clock.run(holder, openTime(cp), function () {
+      if (!root.__closed) paintView(root, cp, false);
+    });
+  }
+
   function paintView(root, cp, justOpened) {
-    if (clockCtl) { clockCtl.stop(); clockCtl = null; }
+    stopViewClock(root);
+    root.__cpData = cp;
     var box = root.querySelector('#cpBody');
     var st = stateOf(cp);
     box.className = 'cp-body ' + st;
     box.innerHTML = st === 'opened' ? openedHTML(cp) : (st === 'due' ? dueHTML(cp) : sealedHTML(cp));
 
-    if (st === 'sealed') {
-      var holder = root.querySelector('#cpClock');
-      if (holder) {
-        holder.innerHTML = w.Clock.markup();
-        clockCtl = w.Clock.run(holder, openTime(cp), function () {
-          paintView(root, cp, false);
-        });
-      }
-    }
+    if (st === 'sealed' && !root.classList.contains('covered')) startViewClock(root, cp);
 
     var openBtn = root.querySelector('#cpOpen');
     if (openBtn) {
@@ -182,7 +192,9 @@
         var stage = root.querySelector('.cp-stage');
         if (stage) stage.classList.add('opening');
         UI.starBurst(w.innerWidth / 2, w.innerHeight * 0.32);
-        setTimeout(function () {
+        root.__cpOpenTimer = setTimeout(function () {
+          root.__cpOpenTimer = 0;
+          if (root.__closed) return;
           var now = Store.openCapsule(cp.id);
           Native2.clearCapsule(now);
           paintView(root, now, true);
@@ -217,7 +229,8 @@
     }
 
     if (justOpened) {
-      setTimeout(function () {
+      root.__cpLetterTimer = setTimeout(function () {
+        root.__cpLetterTimer = 0;
         var letter = root.querySelector('.cp-letter');
         if (letter) letter.classList.add('show');
       }, 40);
@@ -234,11 +247,23 @@
       '<div class="cp-body-wrap" id="cpBody"></div>';
 
     UI.openScreen(html, function (root) {
-      $('#cvBack', root).onclick = function () {
-        if (clockCtl) { clockCtl.stop(); clockCtl = null; }
-        UI.closeScreen(root);
-      };
+      $('#cvBack', root).onclick = function () { UI.closeScreen(root); };
       paintView(root, cp, false);
+    }, {
+      pause: function (root) { stopViewClock(root); },
+      resume: function (root) {
+        if (!root.__cpData) return;
+        var current = Store.capsule(root.__cpData.id) || root.__cpData;
+        // 覆盖期间可能刚好到解封时间：先按当前状态重画，不能重启一个已经到点的旧秒表
+        if (root.querySelector('#cpClock') && stateOf(current) !== 'sealed') paintView(root, current, false);
+        else if (root.querySelector('#cpClock')) startViewClock(root, current);
+      },
+      close: function (root) {
+        stopViewClock(root);
+        if (root.__cpOpenTimer) { clearTimeout(root.__cpOpenTimer); root.__cpOpenTimer = 0; }
+        if (root.__cpLetterTimer) { clearTimeout(root.__cpLetterTimer); root.__cpLetterTimer = 0; }
+        root.__cpData = null;
+      }
     });
   }
 
@@ -397,7 +422,7 @@
           else saved = Store.addCapsule(data);
           Native2.syncCapsule(saved);
           UI.closeSheet();
-          UI.toast(cp ? '已保存' : '已封存，到期那天见 ♪');
+          UI.toast(cp ? '已保存' : '已封存');
           UI.haptic(16);
           if (listScreen) paintList(listScreen);
         };

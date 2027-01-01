@@ -17,7 +17,7 @@
   --card: #FFFCF8;
   --ink: #3F4B52;
   --ink-2: #78878D;
-  --ink-3: #ADB6B8;
+  --ink-3: #A1ABAE;
   --line: rgba(75, 93, 99, 0.09);
   --white-80: rgba(255, 252, 248, 0.84);
   --card-line: rgba(255, 255, 255, 0.76);
@@ -62,7 +62,7 @@ html[data-theme="dark"] {
   --card: #292C31;
   --ink: #F2EDE7;
   --ink-2: #B8B2AB;
-  --ink-3: #7E8589;
+  --ink-3: #8E9599;
   --line: rgba(255, 255, 255, 0.08);
   --white-80: rgba(41, 44, 49, 0.88);
   --card-line: rgba(255, 255, 255, 0.055);
@@ -98,11 +98,15 @@ html, body {
 }
 
 body {
-  background:
-    radial-gradient(90% 48% at 0% 0%, var(--glow-blue), transparent 72%),
-    radial-gradient(82% 46% at 100% 38%, var(--glow-peach), transparent 74%),
-    radial-gradient(72% 36% at 24% 100%, var(--glow-cream), transparent 76%),
-    var(--bg);
+  /* 页面底色是烘好的贴图（scripts/make_textures.py），不再每帧现算三层径向渐变 */
+  background-color: var(--bg);
+  background-image: url(../img/bg-light.png);
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: cover;
+}
+html[data-theme="dark"] body {
+  background-image: url(../img/bg-dark.png);
 }
 
 input, textarea { -webkit-user-select: text; user-select: text; font-family: inherit; }
@@ -118,45 +122,7 @@ svg { display: block; }
   overflow: hidden;
 }
 
-/* 背景水印装饰 */
-.bg-deco {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.62;
-  overflow: hidden;
-}
-.bg-deco::before {
-  content: "";
-  position: absolute;
-  width: 150vw;
-  height: 66vh;
-  left: -48vw;
-  top: 18vh;
-  border: 1px solid var(--ripple);
-  border-radius: 50%;
-  transform: rotate(-13deg);
-  box-shadow: 0 0 0 30px rgba(120, 170, 182, 0.025), 0 0 0 66px rgba(120, 170, 182, 0.018);
-}
-.bg-deco .cloud {
-  position: absolute;
-  opacity: 0.5;
-  animation: cloudFloat 16s ease-in-out infinite;
-}
-.bg-deco .cloud.c1 { top: 6%; left: -6%; width: 150px; animation-delay: 0s; }
-.bg-deco .cloud.c2 { top: 24%; right: -8%; width: 120px; animation-delay: -4s; opacity: 0.38; }
-.bg-deco .cloud.c3 { bottom: 16%; left: -10%; width: 170px; animation-delay: -8s; opacity: 0.32; }
-.bg-deco .star-dot {
-  position: absolute;
-  color: var(--cream);
-  opacity: 0.7;
-  animation: twinkle 3.6s ease-in-out infinite;
-}
-.bg-deco .star-dot.s1 { top: 13%; right: 14%; width: 16px; }
-.bg-deco .star-dot.s2 { top: 40%; left: 10%; width: 11px; animation-delay: -1.2s; color: var(--peach); }
-.bg-deco .star-dot.s3 { bottom: 26%; right: 18%; width: 13px; animation-delay: -2.4s; }
-.bg-deco .star-dot.s4 { top: 62%; right: 6%; width: 9px; animation-delay: -0.8s; color: var(--blue); }
+/* 背景水印装饰：椭圆环与光晕已经烘进 body 的贴图里，这里不再单独绘制 */
 
 /* 页面容器 */
 #pages {
@@ -174,13 +140,12 @@ svg { display: block; }
   -webkit-overflow-scrolling: touch;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(12px) scale(0.992);
-  transition: opacity 0.34s var(--ease-soft), transform 0.46s var(--ease-flow), visibility 0.34s;
 }
+/* 只让「新进来的页面」淡入；旧页面立刻隐藏，避免两页叠在一起互相透出 */
 .page.active {
   opacity: 1;
   visibility: visible;
-  transform: none;
+  transition: opacity 0.15s linear;
 }
 .page::-webkit-scrollbar { display: none; }
 
@@ -194,18 +159,27 @@ svg { display: block; }
 .screen {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(90% 42% at 0% 0%, var(--glow-blue), transparent 74%),
-    radial-gradient(80% 40% at 100% 62%, var(--glow-peach), transparent 76%),
-    var(--bg);
+  /* 全屏页也用同一张烘好的底图：滑入时只采样纹理，不重画两层渐变 */
+  background-color: var(--bg);
+  background-image: url(../img/bg-light.png);
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: cover;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   transform: translateX(100%);
-  transition: transform 0.36s var(--ease-flow);
+  transition: transform 0.3s var(--ease-flow);
   pointer-events: auto;
   will-change: transform;
 }
 .screen.show { transform: translateX(0); }
+html[data-theme="dark"] .screen { background-image: url(../img/bg-dark.png); }
+/* 新全屏页滑入结束后，底层不再参与绘制；返回时会先摘掉 covered 再滑出 */
+.screen.covered {
+  visibility: hidden;
+  pointer-events: none;
+  will-change: auto;
+}
 .screen::-webkit-scrollbar { display: none; }
 
 .screen-head {
@@ -216,11 +190,9 @@ svg { display: block; }
   align-items: center;
   gap: 10px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
-  background: var(--white-80);
+  background: var(--card);
   box-shadow: 0 1px 0 var(--line);
-  /* 吸顶条只在滚动时装轻量模糊，滑动期间会被 html.is-scrolling 整段关掉 */
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  /* 吸顶条用实色，不做 backdrop-filter：模糊要跟着下方内容每帧重新采样 */
 }
 .screen-head .title {
   font-family: var(--font-title);
@@ -248,7 +220,7 @@ svg { display: block; }
 /* 大标题 */
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 4px 2px 16px;
@@ -265,11 +237,6 @@ svg { display: block; }
   font-size: 0.78rem;
   margin-top: 4px;
   letter-spacing: 0.06em;
-}
-.page-head .deco-emoji {
-  font-size: 1.6rem;
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.06));
-  animation: floatSoft 4.2s ease-in-out infinite;
 }
 
 /* 文本工具类 */

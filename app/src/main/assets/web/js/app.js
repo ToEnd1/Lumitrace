@@ -9,6 +9,7 @@
   w.App = App;
 
   var dirty = { home: true, category: true, calendar: true, me: true };
+  var widgetPushTimer = 0;
   var lockEl = null;
   var lockInput = '';
   var lockPwd = '';
@@ -23,6 +24,7 @@
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-font', st.font || 'round');
     html.setAttribute('data-size', st.fontSize || 'md');
+    html.setAttribute('data-ui', st.ui === 'simple' ? 'simple' : 'story');
     html.classList.toggle('anim-off', !st.anim);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme === 'dark' ? '#181A1E' : '#FAF7F2');
@@ -30,6 +32,10 @@
     var homeInner = $('#homeInner');
     if (w.Skin && homeInner && homeInner.childNodes.length) w.Skin.applyHome();
   }
+
+  /* 每个 Tab 只在第一次画出来时播一次入场动效，播完就摘掉 .enter：
+     之后局部刷新、切回来都不会重播，页面不会「重新刷新」一下。 */
+  var entered = { home: false, category: false, calendar: false, me: false };
 
   function renderTab(name) {
     // 单个页面画挂了不该拖垮整个应用：把异常留住、给个提示，下次切回来重试
@@ -39,7 +45,12 @@
       else if (name === 'calendar') w.CalendarView.render();
       else if (name === 'me') w.Me.render();
       dirty[name] = false;
-      if (name === 'home') flashCard();
+      var page = $('#page-' + name);
+      if (page && !entered[name]) {
+        entered[name] = true;
+        page.classList.add('enter');
+        setTimeout(function () { page.classList.remove('enter'); }, 780);
+      }
     } catch (e) {
       dirty[name] = true;
       reportCrash('render:' + name + ' ' + (e && e.message ? e.message : e));
@@ -47,35 +58,11 @@
     }
   }
 
-  /** 首页重绘后，主卡片内部亮一下，像被光拂过 */
-  function flashCard() {
-    var st = Store.settings();
-    if (st.anim === false) return;
-    if (w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var card = document.querySelector('#page-home .focus-card');
-    if (!card) return;
-    // 只有同一张卡片连续两次闪光时才需要强制重排，刚重绘过的卡片是新的，直接加类就行
-    if (card.classList.contains('flash')) {
-      card.classList.remove('flash');
-      void card.offsetWidth;
-    }
-    card.classList.add('flash');
-  }
-
-  /** 切页时让光带再扫一次 */
-  function sweepLight() {
-    var st = Store.settings();
-    if (st.anim === false) return;
-    if (w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var beam = document.querySelector('#aura .beam.once');
-    if (!beam) return;
-    beam.style.animation = 'none';
-    void beam.offsetWidth;
-    beam.style.animation = '';
-  }
-
   function switchTab(name) {
     if (!name) return;
+    // 先把要显示的内容画好（这时页面还藏着），再换 active：
+    // 避免「先露出旧内容、下一帧才补上新内容」的那一下闪
+    if (dirty[name]) renderTab(name);
     App.tab = name;
     $$('.page').forEach(function (p) {
       p.classList.toggle('active', p.id === 'page-' + name);
@@ -87,15 +74,10 @@
       if (on) t.setAttribute('aria-current', 'page');
       else t.removeAttribute('aria-current');
     });
-    if (dirty[name]) renderTab(name);
     if (w.Home && w.Home.setVisible) w.Home.setVisible(name === 'home' && UI.screenCount() === 0);
-    sweepLight();
     var fab = $('#fab');
     if (fab) fab.classList.toggle('hide', name !== 'home' || UI.screenCount() > 0);
-    // 回到顶部
-    var page = $('#page-' + name);
-    if (page && name !== App.lastTab) page.scrollTop = 0;
-    App.lastTab = name;
+    // 每个 Tab 记住自己滚到哪儿：切回来还是原来的位置，不会像重新打开一样跳回顶部
   }
 
   function refreshAll() {
@@ -105,11 +87,18 @@
     if (fab) fab.classList.toggle('hide', App.tab !== 'home' || UI.screenCount() > 0);
   }
 
+  /* 二级页关掉时，底下那一页可能有改动还没画：趁它还被二级页盖着先补上，
+     滑开的时候看到的就是新内容，不会「露出来才刷新」 */
+  function renderIfDirty() {
+    if (dirty[App.tab]) renderTab(App.tab);
+  }
+
   function onBack() {
     if (lockEl) return; // 锁屏时不退出
-    if (UI.isSheetOpen()) { UI.closeSheet(); return; }
+    // 模态（z-index 80）盖在抽屉（60）之上，返回要先关最上面那层
     var modal = $('#modalMask');
     if (modal && modal.classList.contains('show')) { UI.closeModal(); return; }
+    if (UI.isSheetOpen()) { UI.closeSheet(); return; }
     if (UI.screenCount() > 0) { UI.closeScreen(); return; }
     if (App.tab !== 'home') { switchTab('home'); return; }
     Native2.finish();
@@ -121,7 +110,11 @@
     var el = lockEl;
     lockEl = null;
     UI.closeScreen(el);
-    UI.toast('欢迎回来 ♪');
+    UI.toast('已解锁');
+    // 锁屏期间收到的通知跳转，解锁后再补上
+    var next = pendingDeep;
+    pendingDeep = null;
+    if (next) setTimeout(next, 320);
   }
 
   function showLock() {
@@ -190,16 +183,26 @@
   }
 
   /* ---------- 通知点击跳转 ---------- */
+  var pendingDeep = null;
+
+  /* 锁屏期间收到的通知 / 快捷方式跳转先存着，解锁后再执行，不能绕过密码直接进详情 */
+  function afterLock(fn) {
+    if (lockEl) { pendingDeep = fn; return; }
+    fn();
+  }
+
   w.__openEvent = function (id) {
     if (!id) return;
-    var ev = Store.get(id);
-    if (ev) {
-      setTimeout(function () { w.Detail.open(id); }, 240);
-      return;
-    }
-    if (w.Capsule && Store.capsule(id)) {
-      setTimeout(function () { w.Capsule.openView(id); }, 240);
-    }
+    afterLock(function () {
+      var ev = Store.get(id);
+      if (ev) {
+        setTimeout(function () { w.Detail.open(id); }, 240);
+        return;
+      }
+      if (w.Capsule && Store.capsule(id)) {
+        setTimeout(function () { w.Capsule.openView(id); }, 240);
+      }
+    });
   };
 
   w.__onBack = onBack;
@@ -319,7 +322,9 @@
         var l = sheet.querySelector('#upLater'); if (l) l.onclick = close;
         var g = sheet.querySelector('#upGo');
         if (g) g.onclick = function () { goDownload(info, sheet, g); };
-      }
+      },
+      // 抽屉被遮罩点掉时也要停掉下载轮询，别对着已经移除的节点一直写
+      function () { stopPoll(); retryApk = null; }
     );
   }
 
@@ -366,21 +371,24 @@
     }
   };
 
-  /* 桌面图标长按快捷方式 */  w.__shortcut = function (name) {
-    setTimeout(function () {
-      if (name === 'new') {
-        if (w.Editor) w.Editor.open(null);
-      } else if (name === 'search') {
-        if (w.Search) w.Search.open();
-      } else if (name === 'capsule') {
-        if (w.Capsule) w.Capsule.openList();
-      }
-    }, 240);
+  /* 桌面图标长按快捷方式 */
+  w.__shortcut = function (name) {
+    afterLock(function () {
+      setTimeout(function () {
+        if (name === 'new') {
+          if (w.Editor) w.Editor.open(null);
+        } else if (name === 'search') {
+          if (w.Search) w.Search.open();
+        } else if (name === 'capsule') {
+          if (w.Capsule) w.Capsule.openList();
+        }
+      }, 240);
+    });
   };
 
   w.__onNotifyPermission = function (ok) {
     if (w.Permissions) w.Permissions.refresh();
-    UI.toast(ok ? '通知权限已开启 ♪' : '未开启通知权限');
+    UI.toast(ok ? '通知权限已开启' : '未开启通知权限');
   };
 
   /* ---------- 首次运行提示 ---------- */
@@ -390,9 +398,8 @@
     Store.setSetting('firstRun', false);
     setTimeout(function () {
       UI.confirm({
-        title: '欢迎使用溯流光 ♪',
-        html: '我已经帮你准备了几个示例日子，可以随意编辑或删除。<br><br>' +
-          '所有数据只存在这台手机里，放心记录吧～',
+        title: '欢迎使用溯流光',
+        html: '已经放了几个示例日子，可以随意修改或删除。<br><br>所有数据只存在这台手机里。',
         ok: '开始使用', cancel: '知道了'
       });
     }, 700);
@@ -403,7 +410,6 @@
     applyPrefs();
     // 只渲染首屏，其余 Tab 切过去时再画（dirty 初始为 true）
     renderTab('home');
-    App.lastTab = 'home';
     switchTab('home');
 
     // 每次打开检查更新
@@ -420,7 +426,9 @@
       });
       var avatar = Store.settings().profile.avatar;
       if (avatar) wanted.push(avatar);
-      w.ImgDB.preload(wanted, function () {
+      w.ImgDB.preload(wanted, function (n) {
+        // 一张都没读到就别再重绘一次：启动时多余的整页刷新看起来就是「闪一下」
+        if (!n) return;
         dirty.home = true; dirty.category = true; dirty.calendar = true; dirty.me = true;
         renderTab(App.tab);
       });
@@ -451,7 +459,12 @@
 
     w.addEventListener('store:change', function () {
       dirty.home = true; dirty.category = true; dirty.calendar = true; dirty.me = true;
-      if (Native2.pushWidget) Native2.pushWidget();
+      // 本地存储已经合并写入，小组件也合并：批量添加节日只跨一次原生桥
+      if (widgetPushTimer) clearTimeout(widgetPushTimer);
+      widgetPushTimer = setTimeout(function () {
+        widgetPushTimer = 0;
+        if (Native2.pushWidget) Native2.pushWidget();
+      }, 220);
     });
 
     if (w.matchMedia) {
@@ -490,19 +503,18 @@
       }, { passive: true });
     }
 
-    // 滚动：光层轻微反向位移；同时暂停装饰动画，松手 260ms 后恢复，滑得再快也不掉帧
+    // 滚动：光层轻微反向位移；同时暂停装饰动画、关掉毛玻璃，松手 260ms 后恢复。
+    // is-scrolling 与「动画效果」开关无关：就算关掉动效，滚动时也不该继续做毛玻璃采样。
     var auraEl = document.getElementById('aura');
     var scrollY = 0, pending = false, idleTimer = 0;
     document.addEventListener('scroll', function (e) {
       var t = e.target;
       if (!t || !t.classList || !t.classList.contains('page') && !t.classList.contains('screen')) return;
-      if (animOn) {
-        document.documentElement.classList.add('is-scrolling');
-        clearTimeout(idleTimer);
-        idleTimer = setTimeout(function () {
-          document.documentElement.classList.remove('is-scrolling');
-        }, 260);
-      }
+      document.documentElement.classList.add('is-scrolling');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(function () {
+        document.documentElement.classList.remove('is-scrolling');
+      }, 260);
       if (!auraEl || reduce || !animOn || !t.classList.contains('page')) return;
       scrollY = t.scrollTop;
       if (pending) return;
@@ -546,8 +558,16 @@
     reportCrash(r && (r.message || r));
   });
 
+  /* 原生在内存吃紧时（onTrimMemory / onLowMemory）会调这个：
+     把内存里的图片 base64 和飘落画布放掉，数据本体还在 IndexedDB，下次用到再读回来 */
+  w.__lowMem = function () {
+    try { if (w.ImgDB && w.ImgDB.clearCache) w.ImgDB.clearCache(); } catch (e) { }
+    try { if (w.Skin && w.Skin.release) w.Skin.release(); } catch (e) { }
+  };
+
   App.switchTab = switchTab;
   App.refreshAll = refreshAll;
+  App.renderIfDirty = renderIfDirty;
   App.applyPrefs = applyPrefs;
   App.onBack = onBack;
 

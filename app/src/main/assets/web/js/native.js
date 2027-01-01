@@ -72,9 +72,9 @@
 
   /* 提醒同步：先清理该事件的旧闹钟，再按提前天数逐个挂上 */
   function syncEvent(ev) {
-    if (!isAndroid()) return;
+    if (!isAndroid() || !ev) return;
     call('cancelReminder', [ev.id + '_']);
-    if (!ev || ev.archived || !ev.reminders || !ev.reminders.on) return;
+    if (ev.archived || !ev.reminders || !ev.reminders.on) return;
     var inf = w.Calc.info(ev);
     if (inf.isPast) return;
     var days = ev.reminders.days || [];
@@ -114,6 +114,7 @@
     call('cancelReminder', ['cap:' + cp.id]);
     if (cp.openedAt) return;
     var d = w.Calc.parseISO(cp.openAt);
+    if (isNaN(d.getTime())) return;
     d.setHours(9, 0, 0, 0);
     if (d.getTime() <= Date.now() + 30000) return;
     call('scheduleReminder', [

@@ -44,7 +44,6 @@
   };
 
   var year = new Date().getFullYear();
-  var screenEl = null;
 
   function lunarFestsOf(y) {
     var out = [];
@@ -162,7 +161,7 @@
         termsOf(year).forEach(function (f) {
           if (!existing(f.name, isoOf(f.solar))) { addItem('term', isoOf(f.solar), f.name, f.emoji); n++; }
         });
-        UI.toast(n ? '已添加 ' + n + ' 个日子 ♪' : '这些节日都已经添加过了');
+        UI.toast(n ? '已添加 ' + n + ' 个' : '都已经添加过了');
         paint(root);
       });
     };
@@ -193,7 +192,7 @@
       '<div id="ftBody"></div>' +
       '<div class="cp-bar"><button class="btn btn-primary" id="ftAll">' + icon('plus', 18) + ' 添加 ' + year + ' 年全部</button></div>';
 
-    screenEl = UI.openScreen(html, function (root) {
+    UI.openScreen(html, function (root) {
       paint(root);
     });
   }
